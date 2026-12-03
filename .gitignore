@@ -1,0 +1,7 @@
+.godot/
+builds/
+work/
+*.translation
+*.keystore
+*.jks
+export_credentials.cfg
