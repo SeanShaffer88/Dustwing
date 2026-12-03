@@ -1,0 +1,317 @@
+extends Node3D
+## Original bedroom geometry and query-only environment interface.
+const Visual = preload("res://scripts/moth_visual.gd")
+const START := Vector3(-4.5,3.08,5.6)
+const SAFE_ZONE := Vector3(0,4.0,-8.25)
+const FAN_CENTER := Vector3(-5,3.7,-0.1)
+const MOTH_POSITIONS := {
+	"Lumen": Vector3(-3.2,3.13,4.2),
+	"Thimble": Vector3(-5.2,6.48,-4.0),
+	"Wisp": Vector3(-6,3.14,2.0)
+}
+var moths: Dictionary = {}
+var pollen: Array[Node3D] = []
+var spool: StaticBody3D
+var fan_rotor: Node3D
+var beam: SpotLight3D
+var beam_visual: MeshInstance3D
+var time := 0.0
+var materials: Dictionary = {}
+var spool_open := false
+
+func _ready() -> void:
+	_build_lighting()
+	_build_room()
+	_build_furniture()
+	_build_objectives()
+
+func mat(color: String, emission := false) -> StandardMaterial3D:
+	var key := color+str(emission)
+	if materials.has(key):
+		return materials[key]
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(color)
+	material.roughness = 0.88
+	if emission:
+		material.emission_enabled = true
+		material.emission = Color(color)
+		material.emission_energy_multiplier = 1.4
+	materials[key] = material
+	return material
+
+func box(label: String, point: Vector3, size: Vector3, color: String, solid := true, parent: Node3D = self) -> Node3D:
+	var node: Node3D = StaticBody3D.new() if solid else Node3D.new()
+	node.name = label
+	parent.add_child(node)
+	node.position = point
+	var mesh := MeshInstance3D.new()
+	var cube := BoxMesh.new()
+	cube.size = size
+	mesh.mesh = cube
+	mesh.material_override = mat(color)
+	node.add_child(mesh)
+	if solid:
+		node.collision_layer = 1
+		node.collision_mask = 2
+		var collider := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = size
+		collider.shape = shape
+		node.add_child(collider)
+	return node
+
+func cylinder(point: Vector3, radius: float, height: float, color: String, parent: Node3D = self) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = height
+	mesh.radial_segments = 24
+	node.mesh = mesh
+	node.material_override = mat(color)
+	parent.add_child(node)
+	node.position = point
+	return node
+
+func label_at(text: String, point: Vector3, color := Color("d6e9de"), scale_factor := 0.006) -> Label3D:
+	var label := Label3D.new()
+	label.text = text
+	label.font_size = 40
+	label.pixel_size = scale_factor
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.modulate = color
+	label.outline_size = 5
+	label.no_depth_test = false
+	add_child(label)
+	label.position = point
+	return label
+
+func _build_lighting() -> void:
+	var environment := WorldEnvironment.new()
+	var settings := Environment.new()
+	settings.background_mode = Environment.BG_COLOR
+	settings.background_color = Color("101c31")
+	settings.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	settings.ambient_light_color = Color("7895bd")
+	settings.ambient_light_energy = 0.65
+	settings.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.environment = settings
+	add_child(environment)
+	var moon := DirectionalLight3D.new()
+	moon.light_color = Color("aecfff")
+	moon.light_energy = 0.8
+	moon.rotation_degrees = Vector3(-37,-26,0)
+	moon.shadow_enabled = true
+	add_child(moon)
+	var warm := OmniLight3D.new()
+	warm.position = Vector3(-7,5,5)
+	warm.light_color = Color("ffc982")
+	warm.light_energy = 2.0
+	warm.omni_range = 12
+	add_child(warm)
+	var cool := OmniLight3D.new()
+	cool.position = Vector3(0,5,-7)
+	cool.light_color = Color("b8e3ff")
+	cool.light_energy = 2.4
+	cool.omni_range = 13
+	add_child(cool)
+
+func _build_room() -> void:
+	box("Floor",Vector3(0,-0.15,0),Vector3(18,0.3,20),"5a4436")
+	# Floorboard seams give a readable moth-scale ground plane.
+	for x in range(-9,10):
+		box("FloorboardSeam",Vector3(x,0.005,0),Vector3(0.018,0.008,20),"302d2c",false)
+	for z in [-7,-2,3,8]:
+		box("FloorboardEnd",Vector3(0,0.008,z),Vector3(18,0.008,0.015),"3e302b",false)
+	box("LeftWall",Vector3(-9.1,5,0),Vector3(0.2,10,20),"424958")
+	box("RightWall",Vector3(9.1,5,0),Vector3(0.2,10,20),"424958")
+	box("BackWall",Vector3(0,5,10),Vector3(18,10,0.3),"4b4651")
+	box("WindowWallLeft",Vector3(-6.1,5,-10),Vector3(5.8,10,0.3),"424958")
+	box("WindowWallRight",Vector3(6.1,5,-10),Vector3(5.8,10,0.3),"424958")
+	box("WindowWallBottom",Vector3(0,1.4,-10),Vector3(6.4,2.8,0.3),"424958")
+	box("WindowWallTop",Vector3(0,8.8,-10),Vector3(6.4,2.4,0.3),"424958")
+	box("WindowGlass",Vector3(0,5.15,-10.12),Vector3(6.4,4.7,0.1),"243f64")
+	box("Ceiling",Vector3(0,10.05,0),Vector3(18,0.1,20),"343a4a")
+	box("WindowSill",Vector3(0,3.3,-8.8),Vector3(6.5,0.5,2.4),"9cabb9")
+	for x in [-3.3,3.3]:
+		box("WindowFrame",Vector3(x,5.2,-9.8),Vector3(0.16,5.2,0.3),"b1b8bc")
+	box("WindowCross",Vector3(0,5.2,-9.7),Vector3(6.5,0.15,0.3),"b1b8bc")
+	box("WindowMullion",Vector3(0,5.2,-9.7),Vector3(0.13,5.0,0.3),"b1b8bc")
+	var moon := MeshInstance3D.new()
+	var disc := SphereMesh.new()
+	disc.radius = 0.65
+	disc.height = 1.3
+	moon.mesh = disc
+	moon.material_override = mat("e6edce",true)
+	moon.position = Vector3(1.4,6.6,-9.72)
+	add_child(moon)
+	for side in [-1,1]:
+		for fold in range(5):
+			box("Curtain",Vector3(side*(3.4+fold*0.16),5.2,-9.45),Vector3(0.2,5.3,0.28),"536f88",false)
+	for i in range(9):
+		var x := -2.9+i*0.68
+		var tower := box("DistantBuilding",Vector3(x,3.9+(i%3)*0.3,-9.79),Vector3(0.45,1.5+(i%3)*0.6,0.05),"13253c",false)
+		for row in range(3):
+			box("CityWindow",Vector3(0,0.1+row*0.25,0.04),Vector3(0.08,0.08,0.01),"bca270",false,tower)
+	label_at("MOONLIT HAVEN",Vector3(0,4.6,-8.6),Color("bce7ef"),0.009)
+
+func _build_furniture() -> void:
+	box("BedsideTable",Vector3(-5,1.45,4),Vector3(6,2.9,6),"765139")
+	box("TableTop",Vector3(-5,2.91,4),Vector3(6.3,0.12,6.2),"9b7250")
+	for z in [2.3,3.7,5.1]:
+		box("Drawer",Vector3(-1.98,1.5,z),Vector3(0.06,1.0,1.25),"674635",false)
+		cylinder(Vector3(-1.85,1.5,z),0.08,0.13,"c0a46c").rotation.z = PI/2
+	box("BedBase",Vector3(4,0.7,2.0),Vector3(5.8,1.4,9),"604438")
+	box("Mattress",Vector3(4,1.65,2),Vector3(5.8,0.6,9),"9b9e9d")
+	box("Duvet",Vector3(4,2.02,3.0),Vector3(5.9,0.24,6.9),"415f79")
+	for z in range(0,7):
+		box("QuiltStitch",Vector3(4,2.15,z),Vector3(5.8,0.012,0.025),"637b8b",false)
+	for x in [2.7,5.3]:
+		box("Pillow",Vector3(x,2.13,-1.25),Vector3(2.3,0.4,1.5),"c2bca9")
+	box("Headboard",Vector3(4,2.0,-2.7),Vector3(6.4,4,0.35),"4f3d39")
+	box("Shelf",Vector3(-5.2,6.15,-4),Vector3(4.5,0.35,2.3),"967453")
+	for x in [-7.1,-3.3]:
+		box("ShelfBracket",Vector3(x,5.8,-4.7),Vector3(0.12,0.65,0.8),"363d49")
+	for i in range(5):
+		var book := box("ShelfBook",Vector3(-6.7+i*0.5,6.85,-4.6),Vector3(0.38,1.1,0.9),["795348","566c74","8b7850","4e6371","65536c"][i])
+		box("BookBand",Vector3(0,0.25,0.46),Vector3(0.35,0.06,0.02),"c3a366",false,book)
+	for i in range(3):
+		box("BookCover",Vector3(-3.5,3.08+i*0.29,1.9),Vector3(2.3,0.08,1.7),["674f69","647c73","9b7151"][i])
+		box("BookPages",Vector3(-3.5,3.21+i*0.29,1.9),Vector3(2.1,0.18,1.58),"d8cbb0")
+	# A tiny lamp becomes a towering landmark without an expensive transparent shade.
+	cylinder(Vector3(-7,3.05,5.6),0.58,0.12,"a98b5c")
+	cylinder(Vector3(-7,4.3,5.6),0.06,2.5,"a98b5c")
+	var shade := cylinder(Vector3(-7,5.6,5.6),1.1,1.1,"dcb77a")
+	shade.mesh = shade.mesh.duplicate()
+	shade.mesh.top_radius = 0.62
+	for i in range(8):
+		var theta := i*TAU/8.0
+		cylinder(Vector3(-7+cos(theta)*0.9,5.6,5.6+sin(theta)*0.9),0.025,0.8,"9f825a")
+	# Desk fan points upward. The visible motes show its climb route to the shelf.
+	box("FanBase",Vector3(-5,0.16,-0.1),Vector3(1.7,0.3,1.4),"727f83")
+	cylinder(Vector3(-5,1.2,-0.1),0.09,2.0,"a9ada6")
+	fan_rotor = Node3D.new()
+	add_child(fan_rotor)
+	fan_rotor.position = Vector3(-5,2.3,-0.1)
+	for i in range(4):
+		var blade := box("FanBlade",Vector3.ZERO,Vector3(0.25,0.06,1.5),"7e989d",false,fan_rotor)
+		blade.rotation.y = i*PI/2.0
+		blade.position = Vector3(sin(i*PI/2.0)*0.5,0,cos(i*PI/2.0)*0.5)
+	cylinder(Vector3(-5,2.36,-0.1),0.22,0.18,"d3c7a7")
+	for i in range(20):
+		var ring := MeshInstance3D.new()
+		var sphere := SphereMesh.new()
+		sphere.radius = 0.025
+		sphere.height = 0.05
+		ring.mesh = sphere
+		ring.material_override = mat("a9d7df",true)
+		ring.position = Vector3(-5+sin(i*2.4)*0.65,2.7+i*0.17,-0.1+cos(i*2.4)*0.65)
+		ring.add_to_group("draft_motes")
+		add_child(ring)
+	label_at("RIDE THE DRAFT",Vector3(-5,3.3,0),Color("acdbe1"),0.006)
+	# A small storage nook has one opening; moving the spool opens that opening.
+	box("NookLeft",Vector3(-6.85,3.6,2),Vector3(0.16,1.3,2.0),"5d6877")
+	box("NookRight",Vector3(-5.15,3.6,2),Vector3(0.16,1.3,2.0),"5d6877")
+	box("NookBack",Vector3(-6,3.6,1.0),Vector3(1.85,1.3,0.16),"5d6877")
+	box("NookRoof",Vector3(-6,4.3,2),Vector3(1.85,0.15,2.2),"6e7b84")
+	spool = StaticBody3D.new()
+	spool.name = "MovableSpool"
+	spool.collision_layer = 1
+	spool.collision_mask = 2
+	spool.position = Vector3(-6,3.52,3.1)
+	add_child(spool)
+	var shape := CollisionShape3D.new()
+	var cylinder_shape := CylinderShape3D.new()
+	cylinder_shape.radius = 0.82
+	cylinder_shape.height = 1.2
+	shape.shape = cylinder_shape
+	spool.add_child(shape)
+	cylinder(Vector3.ZERO,0.76,1.04,"9d6f55",spool)
+	cylinder(Vector3(0,0.56,0),0.85,0.12,"c3a47b",spool)
+	cylinder(Vector3(0,-0.56,0),0.85,0.12,"c3a47b",spool)
+	for i in range(10):
+		cylinder(Vector3(0,-0.45+i*0.1,0),0.78,0.025,"c09375",spool)
+	label_at("A MOTH IS TRAPPED INSIDE",Vector3(-6,4.65,2),Color("e5c896"),0.005)
+	# Ground clutter gives hiding places between landmarks.
+	box("Rug",Vector3(0,0.02,4),Vector3(3.1,0.04,5.0),"746052",false)
+	box("SlipperLeft",Vector3(0,0.25,6),Vector3(0.9,0.5,2),"62717b")
+	box("SlipperRight",Vector3(1,0.25,6.7),Vector3(0.9,0.5,2),"62717b")
+	for i in range(4):
+		box("FloorBooks",Vector3(-2.6,0.15+i*0.25,-5),Vector3(2.4,0.24,1.6),["65756b","7d6158","566d7d","8e7b5c"][i])
+	box("Wardrobe",Vector3(7.4,3.1,-7.4),Vector3(2.8,6.2,4.6),"59483c")
+	box("WardrobeSeam",Vector3(5.98,3.1,-7.4),Vector3(0.02,5.6,0.04),"302c2c",false)
+	beam = SpotLight3D.new()
+	beam.position = Vector3(6,7,6)
+	beam.light_color = Color("ffe6ad")
+	beam.light_energy = 4.0
+	beam.spot_range = 16
+	beam.spot_angle = 17
+	beam.shadow_enabled = true
+	add_child(beam)
+	label_at("KEEP OUT OF THE MOVING LIGHT",Vector3(2.0,3.4,5.0),Color("d6b982"),0.005)
+
+func _build_objectives() -> void:
+	for id in MOTH_POSITIONS:
+		var body := CharacterBody3D.new()
+		body.name = id
+		body.position = MOTH_POSITIONS[id]
+		body.collision_layer = 4
+		body.collision_mask = 1
+		var shape := CollisionShape3D.new()
+		var sphere := SphereShape3D.new()
+		sphere.radius = 0.14
+		shape.shape = sphere
+		body.add_child(shape)
+		var visual := Visual.new()
+		body.add_child(visual)
+		add_child(body)
+		moths[id] = body
+		var title := Label3D.new()
+		title.text = id
+		title.font_size = 34
+		title.pixel_size = 0.005
+		title.position.y = 0.52
+		title.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		body.add_child(title)
+	var route: Array[Vector3] = [Vector3(-3.8,3.4,4.7),Vector3(-3.2,3.5,3.0),Vector3(-3.2,3.8,0.8),Vector3(-5,4.6,-0.1),Vector3(-5,5.7,-0.1),Vector3(-5.2,6.6,-2.7),Vector3(-4,6.7,-4),Vector3(-3,5.8,-5),Vector3(-2,5,-6),Vector3(-1,4.3,-7),Vector3(0.5,4,-8),Vector3(-6,3.5,4.5)]
+	for i in route.size():
+		var root := Node3D.new()
+		root.position = route[i]
+		var sphere := MeshInstance3D.new()
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.07
+		mesh.height = 0.14
+		sphere.mesh = mesh
+		sphere.material_override = mat("e9dc9c",true)
+		root.add_child(sphere)
+		add_child(root)
+		pollen.append(root)
+
+func open_spool() -> bool:
+	if spool_open:
+		return false
+	spool_open = true
+	spool.position.x -= 1.8
+	return true
+
+func clear_line(from: Vector3,to: Vector3) -> bool:
+	var query := PhysicsRayQueryParameters3D.create(from,to,1)
+	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+func in_draft(point: Vector3) -> bool:
+	return Vector2(point.x+5,point.z+0.1).length() < 1.0 and point.y > 2.4 and point.y < 6.7
+
+func light_exposure(point: Vector3) -> bool:
+	var direction := -beam.global_basis.z
+	var vector := point-beam.global_position
+	return vector.length() < 15.0 and vector.normalized().dot(direction) > cos(deg_to_rad(15.0)) and clear_line(beam.global_position,point)
+
+func advance(delta: float) -> void:
+	time += delta
+	fan_rotor.rotation.y += delta*8.0
+	var target := Vector3(1+sin(time*0.45)*4.0,0,3+cos(time*0.45)*2)
+	beam.look_at(target,Vector3.UP)
+	for mote in get_tree().get_nodes_in_group("draft_motes"):
+		mote.position.y += delta*1.5
+		if mote.position.y > 6.5:
+			mote.position.y = 2.7

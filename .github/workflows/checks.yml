@@ -1,0 +1,70 @@
+name: Prototype Checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gameplay-contract:
+    name: Godot Gameplay Contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check Out Source
+        # Official actions/checkout v4 commit, resolved 2026-12-03.
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Prepare Godot 4.7.2
+        # Hash from the official godotengine/godot-builds 4.7.2-stable SHA512-SUMS.txt.
+        run: |
+          set -euo pipefail
+          archive=Godot_v4.7.2-stable_linux.x86_64.zip
+          engine_dir="$RUNNER_TEMP/dustwing-godot"
+          mkdir -p "$engine_dir"
+          curl --proto '=https' --tlsv1.2 --location --fail --show-error --silent \
+            --retry 2 --max-time 120 \
+            "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive" \
+            --output "$engine_dir/$archive"
+          printf '%s  %s\n' \
+            '9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65' \
+            "$engine_dir/$archive" | sha512sum --check --strict
+          unzip -q "$engine_dir/$archive" -d "$engine_dir"
+          chmod +x "$engine_dir/Godot_v4.7.2-stable_linux.x86_64"
+          ln -s "$engine_dir/Godot_v4.7.2-stable_linux.x86_64" "$engine_dir/godot"
+          "$engine_dir/godot" --headless --version | tee "$RUNNER_TEMP/godot-version.log"
+          grep -Eq '^4\.7\.2\.stable\.' "$RUNNER_TEMP/godot-version.log"
+          printf '%s\n' "$engine_dir" >> "$GITHUB_PATH"
+
+      - name: Import Project And Check Scripts
+        run: |
+          set -euo pipefail
+          timeout 180s godot --headless --path . --editor --import 2>&1 | tee "$RUNNER_TEMP/dustwing-import.log"
+          if grep -Eq 'SCRIPT ERROR:|(^|[[:space:]])ERROR:' "$RUNNER_TEMP/dustwing-import.log"; then
+            echo 'Godot reported an import or script error.' >&2
+            exit 1
+          fi
+
+      - name: Run Gameplay And Touch Contracts
+        run: |
+          set -euo pipefail
+          timeout 180s godot --headless --path . --script tests/prototype_tests.gd 2>&1 | tee "$RUNNER_TEMP/dustwing-tests.log"
+          if grep -Eq 'SCRIPT ERROR:|(^|[[:space:]])ERROR:' "$RUNNER_TEMP/dustwing-tests.log"; then
+            echo 'Godot reported a test runtime error.' >&2
+            exit 1
+          fi
+          grep -Eq '^DUSTWING_TEST_RESULT passed=[1-9][0-9]* failed=0$' "$RUNNER_TEMP/dustwing-tests.log"

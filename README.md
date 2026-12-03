@@ -1,0 +1,54 @@
+# Dustwing
+
+An Android exploration prototype about a tiny moth guiding three lost moths to a moonlit bedroom window. Built with **Godot 4.7.2**, GDScript and the Compatibility renderer. All bedroom geometry, moth models and the icon are original procedural or vector art. The approved concept image is an art-direction reference; this first prototype uses simple low-poly geometry.
+
+## Play
+
+Install the supplied `Dustwing-prototype.apk` manually on an Android ARM64 device. This debug-signed prototype uses package `com.seanshaffer.dustwing`, version `0.1.0-prototype` (code 1). It does not contain ads, accounts, analytics or network features. The build does not request Internet or storage permissions. Installation and physical-device testing are separate from the offline checks performed here.
+
+- Touch anywhere in the lower-left play area to create a **floating joystick**. Drag to move; release to stop walking or hover in flight.
+- Swipe the right side to rotate the camera. While flying, forward movement follows the camera's yaw and pitch: look up to climb, down to descend. Sideways movement stays level.
+- Tap **Takeoff** while perched. **Land** appears when a valid surface is close below.
+- **Guide**, **Push** and **Collect** appear when the corresponding target is reachable. Actions are revalidated when pressed.
+- Tap **II** to pause. Focus loss also pauses; resume explicitly. Restart Bedroom resets the entire puzzle.
+
+For host playtesting: **WASD** moves, hold **right mouse** and drag to look, **Space** takes off/lands, **E** activates the context action, **Esc** pauses. The floating stick and action circles also accept left mouse input.
+
+## Bedroom Route
+
+1. Find **Lumen** on the bedside table. Tap Guide; recruitment starts following but does not count as a rescue.
+2. Approach the front of the large spool and tap Push. Guide **Wisp** from the newly opened storage nook. Back away from the nook before climbing so Wisp can follow through the doorway.
+3. Follow the pollen to the upward desk-fan draft. Hover in the draft to gain height, then fly toward the high shelf and Guide **Thimble**.
+4. Lead the moths around the shelf and into the **Moonlit Haven** at the window. Each counts only after physically entering the haven. Three unique arrivals complete the bedroom.
+
+Pollen can be gathered with Collect. A moving light warns before returning the player to the last perch. Completed rescues remain safe; following moths remain in the room. Furniture provides cover. There is no feeding mechanic.
+
+## Develop
+
+Use the exact **Godot 4.7.2 stable** editor and matching export templates. No plugins, external asset downloads or runtime packages are required. Open `project.godot`, import, and run `main.tscn`.
+
+```powershell
+godot --headless --path . --editor --import
+godot --headless --path . --fixed-fps 60 --script tests/prototype_tests.gd
+godot --path . --resolution 1600x720 --script tests/render_smoke.gd
+godot --headless --path . --export-debug Android builds/Dustwing-prototype.apk
+```
+
+The host's `godot.cmd` or console wrapper may not work; use the actual editor executable if necessary. `builds/` and `work/` must exist for export/capture commands. Configure the editor's Java SDK and Android SDK paths; do not commit local editor settings, signing keys or credentials. The prototype uses the prebuilt Android APK export template, not a Play Store AAB pipeline. Tests run locally and in CI; they explicitly reject zero-test runs.
+
+## Modules
+
+- `game_session.gd`: unique rescue, recruitment, puzzle and pollen state; no I/O.
+- `touch_controls.gd`: finger ownership, camera gestures and touch HUD.
+- `moth_controller.gd`: character collision, flight/perch transitions and camera collision.
+- `bedroom.gd`: procedural room, collision, world queries, moving light and fan.
+- `main.gd`: session composition, contextual validation, breadcrumb followers and pause/replay.
+- `moth_visual.gd`: original animated moth geometry, separated from movement.
+
+See `docs/PROTOTYPE_SPEC.md` for the contract and `docs/VERIFICATION.md` for measured checks and limits.
+
+## Prototype Limits And Licenses
+
+This is a first playable prototype, not final art or a store release. No physical Android performance, multitouch comfort, lifecycle, accessibility or broad GPU compatibility is claimed. No phone was accessed by the build or offline verification. Audio, haptics, persistence, controller support and multiple rooms are not implemented. Breadcrumb following is bounded and collision resolved; followers may wait at an obstructed turn, so backtrack to guide them around furniture.
+
+Original project source and art use the MIT license in `LICENSE`. The Godot engine uses the MIT license; its copyright and license notice is retained in `GODOT_LICENSE.txt`. Official engine source: https://github.com/godotengine/godot, pinned build: https://github.com/godotengine/godot-builds/releases/tag/4.7.2-stable. Godot's bundled third-party notices are available at https://godotengine.org/license/. No Mister Mosquito code, assets, branding or levels are included.
