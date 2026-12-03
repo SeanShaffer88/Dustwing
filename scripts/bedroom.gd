@@ -18,11 +18,38 @@ var beam_visual: MeshInstance3D
 var time := 0.0
 var materials: Dictionary = {}
 var spool_open := false
+var reduced_motion := false
+var pencil_open := false
+var tie_released := false
+var fan_redirected := false
+var pencil: StaticBody3D
+var curtain_panel: Node3D
+var curtain_camera_panel: StaticBody3D
+var curtain_folds: Array[Node3D] = []
+var draft_direction := Vector3.UP
+var draft_target := Vector3.UP
+var draft_blend_start := Vector3.UP
+var draft_blend_elapsed := 0.4
+const DRAFT_BLEND_DURATION := 0.4
+var draft_motes: Array[Node3D] = []
+var perch_points: Dictionary = {
+	"Lampshade":Vector3(-7,6.2,5.6),
+	"Picture Frame":Vector3(8.6,5.3,3),
+	"Curtain Ledge":Vector3(3.9,4.1,-9.1)
+}
+const PENCIL_ANCHOR := Vector3(-2.3,3.3,6.15)
+const TIE_ANCHOR := Vector3(3.5,4.4,-8.75)
+const FAN_ANCHOR := Vector3(-5,2.9,0.8)
+const PENCIL_START := Vector3(-3.65,3.04,5.0)
+const PENCIL_END := Vector3(-0.375,2.55,4.0)
+const PENCIL_SIZE := Vector3(3.35,0.12,0.68)
+const PENCIL_ANGLE := 0.2397
 
 func _ready() -> void:
 	_build_lighting()
 	_build_room()
 	_build_furniture()
+	_build_exploration()
 	_build_objectives()
 
 func mat(color: String, emission := false) -> StandardMaterial3D:
@@ -82,6 +109,9 @@ func label_at(text: String, point: Vector3, color := Color("d6e9de"), scale_fact
 	label.modulate = color
 	label.outline_size = 5
 	label.no_depth_test = false
+	# Nearby world text must not grow across the camera or cover touch/HUD hints.
+	label.visibility_range_begin = 3.0
+	label.visibility_range_end = 14.0
 	add_child(label)
 	label.position = point
 	return label
@@ -147,7 +177,11 @@ func _build_room() -> void:
 	add_child(moon)
 	for side in [-1,1]:
 		for fold in range(5):
-			box("Curtain",Vector3(side*(3.4+fold*0.16),5.2,-9.45),Vector3(0.2,5.3,0.28),"536f88",false)
+			var curtain := box("Curtain",Vector3(side*(3.4+fold*0.16),5.2,-9.45),Vector3(0.2,5.3,0.28),"536f88",false)
+			curtain_folds.append(curtain)
+			# Camera-only bounds conservatively include decorative sway. Character
+			# movement/landing and all fixed supports continue to use layer 1.
+			camera_blocker(curtain.position,Vector3(0.36,5.45,0.42))
 	for i in range(9):
 		var x := -2.9+i*0.68
 		var tower := box("DistantBuilding",Vector3(x,3.9+(i%3)*0.3,-9.79),Vector3(0.45,1.5+(i%3)*0.6,0.05),"13253c",false)
@@ -208,6 +242,7 @@ func _build_furniture() -> void:
 		ring.position = Vector3(-5+sin(i*2.4)*0.65,2.7+i*0.17,-0.1+cos(i*2.4)*0.65)
 		ring.add_to_group("draft_motes")
 		add_child(ring)
+		draft_motes.append(ring)
 	label_at("RIDE THE DRAFT",Vector3(-5,3.3,0),Color("acdbe1"),0.006)
 	# A small storage nook has one opening; moving the spool opens that opening.
 	box("NookLeft",Vector3(-6.85,3.6,2),Vector3(0.16,1.3,2.0),"5d6877")
@@ -273,7 +308,7 @@ func _build_objectives() -> void:
 		title.position.y = 0.52
 		title.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		body.add_child(title)
-	var route: Array[Vector3] = [Vector3(-3.8,3.4,4.7),Vector3(-3.2,3.5,3.0),Vector3(-3.2,3.8,0.8),Vector3(-5,4.6,-0.1),Vector3(-5,5.7,-0.1),Vector3(-5.2,6.6,-2.7),Vector3(-4,6.7,-4),Vector3(-3,5.8,-5),Vector3(-2,5,-6),Vector3(-1,4.3,-7),Vector3(0.5,4,-8),Vector3(-6,3.5,4.5)]
+	var route: Array[Vector3] = [Vector3(-3.8,3.4,4.7),Vector3(-3.2,3.5,3.0),Vector3(-3.2,3.8,0.8),Vector3(-5,4.6,-0.1),Vector3(-5,5.7,-0.1),Vector3(-5.2,6.6,-2.7),Vector3(-4,6.7,-4),Vector3(-3,5.8,-5),Vector3(-2,5,-6),Vector3(-1,4.3,-7),Vector3(0.5,4,-8),Vector3(-6,3.5,4.5),Vector3(-7,6.5,5.6),Vector3(8.6,5.6,3),Vector3(3.9,4.4,-9.1)]
 	for i in route.size():
 		var root := Node3D.new()
 		root.position = route[i]
@@ -286,12 +321,120 @@ func _build_objectives() -> void:
 		root.add_child(sphere)
 		add_child(root)
 		pollen.append(root)
+		if i == 14:
+			root.visible = false
 
 func open_spool() -> bool:
 	if spool_open:
 		return false
 	spool_open = true
 	spool.position.x -= 1.8
+	return true
+
+func _build_exploration() -> void:
+	# Only the horizontal supports collide; curtain motion remains presentation.
+	for name in perch_points:
+		var point: Vector3 = perch_points[name]
+		var size := Vector3(1.4,0.14,0.8)
+		if name == "Lampshade":
+			size = Vector3(1.5,0.14,1.2)
+		box(name+"Perch",point,size,"bda578")
+		label_at(name+" Perch",point+Vector3.UP*0.65,Color("dbcba0"),0.004)
+	# Frame contents use original geometric artwork and are fixed to the room wall.
+	box("PictureFrame",Vector3(8.98,4.65,3),Vector3(0.12,1.3,1.9),"ad8e61",false)
+	box("PictureArt",Vector3(8.9,4.65,3),Vector3(0.02,1.0,1.6),"456574",false)
+	cylinder(Vector3(8.86,4.9,2.65),0.16,0.03,"e3cb91").rotation.z = PI/2
+	# Closed pencil rests entirely on the table. Open pencil is a fixed safe ramp.
+	pencil = box("PencilBridge",PENCIL_START,PENCIL_SIZE,"c69a48") as StaticBody3D
+	box("PencilEraser",Vector3(-1.45,0,0),Vector3(0.35,0.13,0.7),"bd7877",false,pencil)
+	box("PencilBand",Vector3(-1.2,0,0),Vector3(0.14,0.14,0.71),"a4aaa7",false,pencil)
+	box("PencilLead",Vector3(1.58,0,0),Vector3(0.18,0.12,0.65),"554639",false,pencil)
+	label_at("Roll A Pencil Into A Shortcut",PENCIL_ANCHOR+Vector3.UP*0.55,Color("dbcba0"),0.0045)
+	curtain_panel = box("CurtainPocketCover",Vector3(3.9,5.35,-9.55),Vector3(1.0,2.5,0.08),"8ca4b0",false)
+	curtain_camera_panel = camera_blocker(curtain_panel.position,Vector3(1.0,2.5,0.08))
+	var tie := cylinder(TIE_ANCHOR,0.13,0.04,"d5b97c")
+	tie.rotation.z = PI/2
+	label_at("A Tied Curtain Hides A Pocket",TIE_ANCHOR+Vector3.UP*0.5,Color("c0dbe4"),0.004)
+	label_at("Redirect Fan",FAN_ANCHOR+Vector3(0,0.3,0.5),Color("b9dbe0"),0.004)
+
+func camera_blocker(point: Vector3, size: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = "CurtainCameraOnly"
+	body.collision_layer = 8
+	body.collision_mask = 0
+	body.position = point
+	var shape := CollisionShape3D.new()
+	var bounds := BoxShape3D.new()
+	bounds.size = size
+	shape.shape = bounds
+	body.add_child(shape)
+	add_child(body)
+	return body
+
+func pollen_available(id: int) -> bool:
+	return id >= 0 and id < pollen.size() and (id != 14 or tie_released)
+
+func _actor_volume_clear(center: Vector3, size: Vector3) -> bool:
+	var shape := BoxShape3D.new()
+	shape.size = size
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.transform = Transform3D(Basis.IDENTITY,center)
+	query.collision_mask = 6
+	return get_world_3d().direct_space_state.intersect_shape(query,1).is_empty()
+
+func _pencil_clear() -> bool:
+	# Conservative authored sweep includes the ramp's slope and both endpoints.
+	var low := Vector3(-5.4,2.0,3.6)
+	var high := Vector3(1.4,3.12,5.8)
+	return _actor_volume_clear((low+high)/2.0,high-low)
+
+func _tie_clear() -> bool:
+	# The visual cover shifts toward +X, with fixed perch support untouched.
+	return _actor_volume_clear(Vector3(4.25,5.35,-9.55),Vector3(1.7,2.5,0.08))
+
+func interaction_target(point: Vector3) -> Dictionary:
+	var candidates: Array[Dictionary] = []
+	if not pencil_open:
+		candidates.append({"kind":"pencil","label":"Roll Pencil","point":PENCIL_ANCHOR})
+	if not tie_released:
+		candidates.append({"kind":"tie","label":"Release Tie","point":TIE_ANCHOR})
+	candidates.append({"kind":"fan","label":"Restore Fan" if fan_redirected else "Redirect Fan","point":FAN_ANCHOR})
+	var nearest: Dictionary = {}
+	var distance := 1.35
+	for candidate in candidates:
+		var gap := point.distance_to(candidate.point)
+		if gap < distance and clear_line(point,candidate.point):
+			nearest = candidate
+			distance = gap
+	return nearest
+
+func activate_interaction(kind: String, point: Vector3) -> bool:
+	# Re-query ownership, state, distance and LOS immediately before applying.
+	var current := interaction_target(point)
+	if current.get("kind","") != kind:
+		return false
+	match kind:
+		"pencil":
+			if not _pencil_clear():
+				return false
+			pencil.position = PENCIL_END
+			pencil.rotation.z = -PENCIL_ANGLE
+			pencil_open = true
+		"tie":
+			if not _tie_clear():
+				return false
+			tie_released = true
+			curtain_panel.position.x += 0.7
+			curtain_camera_panel.position.x += 0.7
+			pollen[14].visible = true
+		"fan":
+			fan_redirected = not fan_redirected
+			draft_blend_start = draft_direction
+			draft_blend_elapsed = 0.0
+			draft_target = Vector3(0,0.65,-0.76).normalized() if fan_redirected else Vector3.UP
+		_:
+			return false
 	return true
 
 func clear_line(from: Vector3,to: Vector3) -> bool:
@@ -301,6 +444,20 @@ func clear_line(from: Vector3,to: Vector3) -> bool:
 func in_draft(point: Vector3) -> bool:
 	return Vector2(point.x+5,point.z+0.1).length() < 1.0 and point.y > 2.4 and point.y < 6.7
 
+func draft_velocity_at(point: Vector3) -> Vector3:
+	if not in_draft(point):
+		return Vector3.ZERO
+	return draft_direction*2.2
+
+func perch_name_at(point: Vector3) -> String:
+	for name in perch_points:
+		var origin: Vector3 = perch_points[name]
+		if absf(point.y-origin.y-0.23)<0.24 and Vector2(point.x-origin.x,point.z-origin.z).length()<0.65:
+			return name
+	if absf(point.y-6.48)<0.3 and point.x>-7.4 and point.x < -3.0 and point.z > -5.2 and point.z < -2.8:
+		return "High Shelf"
+	return ""
+
 func light_exposure(point: Vector3) -> bool:
 	var direction := -beam.global_basis.z
 	var vector := point-beam.global_position
@@ -308,10 +465,22 @@ func light_exposure(point: Vector3) -> bool:
 
 func advance(delta: float) -> void:
 	time += delta
-	fan_rotor.rotation.y += delta*8.0
+	draft_blend_elapsed = minf(DRAFT_BLEND_DURATION,draft_blend_elapsed+delta)
+	draft_direction = draft_blend_start.slerp(draft_target,draft_blend_elapsed/DRAFT_BLEND_DURATION).normalized()
+	if not reduced_motion:
+		fan_rotor.rotation.y += delta*8.0
+	fan_rotor.rotation.x = atan2(draft_direction.z,draft_direction.y)
 	var target := Vector3(1+sin(time*0.45)*4.0,0,3+cos(time*0.45)*2)
 	beam.look_at(target,Vector3.UP)
-	for mote in get_tree().get_nodes_in_group("draft_motes"):
-		mote.position.y += delta*1.5
+	for i in curtain_folds.size():
+		curtain_folds[i].rotation.z = 0.0 if reduced_motion else sin(time*0.65+i*0.45)*0.025
+		curtain_folds[i].rotation.x = 0.0 if reduced_motion else sin(time*0.5+i*0.3)*0.018
+	for mote in draft_motes:
+		if not reduced_motion:
+			mote.position += draft_direction*delta*1.5
 		if mote.position.y > 6.5:
 			mote.position.y = 2.7
+			mote.position.x = -5+sin(time)*0.5
+			mote.position.z = -0.1+cos(time)*0.5
+		if mote.position.z < -2.0:
+			mote.position = Vector3(-5,2.7,-0.1)

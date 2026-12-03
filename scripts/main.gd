@@ -15,6 +15,8 @@ var message_time := 9.0
 var last_safe := Bedroom.START
 var neutral_required := false
 var follower_paths: Dictionary = {}
+var reduced_motion := false
+var completion_count := 0
 
 func _ready() -> void:
 	bedroom = Bedroom.new()
@@ -32,6 +34,8 @@ func _ready() -> void:
 	controls.context_pressed.connect(_context)
 	controls.pause_pressed.connect(toggle_pause)
 	controls.restart_pressed.connect(restart)
+	controls.keep_exploring_pressed.connect(keep_exploring)
+	controls.reduced_motion_pressed.connect(toggle_reduced_motion)
 	controls.look_changed.connect(_look)
 	get_tree().root.focus_exited.connect(_focus_lost)
 	_update_hud()
@@ -41,13 +45,12 @@ func _focus_lost() -> void:
 		toggle_pause()
 
 func toggle_pause() -> void:
-	if session.finished:
+	if session.phase == "Completion":
 		return
 	paused = not paused
 	controls.paused = paused
 	controls.clear_input()
-	player.steer = Vector2.ZERO
-	player.velocity = Vector3.ZERO
+	player.clear_motion()
 	player.input_blocked = paused
 	neutral_required = true
 	# Root remains alive to resume. World and character are explicitly stopped.
@@ -56,14 +59,14 @@ func toggle_pause() -> void:
 	controls.queue_redraw()
 
 func _look(delta: Vector2) -> void:
-	if not paused and not session.finished:
+	if not paused and session.phase != "Completion":
 		player.look(delta)
 
 func _keyboard_axis() -> Vector2:
 	return Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 
 func _physics_process(delta: float) -> void:
-	if paused or session.finished:
+	if paused or session.phase == "Completion":
 		return
 	var keyboard := _keyboard_axis()
 	if neutral_required:
@@ -71,7 +74,7 @@ func _physics_process(delta: float) -> void:
 			neutral_required = false
 		keyboard = Vector2.ZERO
 	player.steer = (controls.move+keyboard).limit_length(1.0)
-	player.draft_velocity = Vector3.UP*2.2 if bedroom.in_draft(player.position) and player.mode == Moth.Mode.FLYING else Vector3.ZERO
+	player.draft_velocity = bedroom.draft_velocity_at(player.position) if player.mode == Moth.Mode.FLYING else Vector3.ZERO
 	bedroom.advance(delta)
 	_update_followers(delta)
 	if bedroom.light_exposure(player.position):
@@ -94,7 +97,7 @@ func _checkpoint_return() -> void:
 	# Followers stay where they are; no teleport bypasses a closed route.
 
 func _primary() -> void:
-	if paused or session.finished or neutral_required:
+	if paused or session.phase == "Completion" or neutral_required:
 		return
 	if player.takeoff_or_land():
 		_show_message("Look Up And Steer Forward To Climb. Release To Hover." if player.mode == Moth.Mode.FLYING else "Perched. Scout A Route Before Taking Off.",4)
@@ -102,7 +105,7 @@ func _primary() -> void:
 			last_safe = player.position
 
 func context_target() -> Dictionary:
-	if paused or session.finished:
+	if paused or session.phase == "Completion":
 		return {}
 	# Priority is stable: free the route, recruit, then collect pollen.
 	var spool_point: Vector3 = bedroom.spool.global_position+Vector3(0,0,0.85)
@@ -121,10 +124,17 @@ func context_target() -> Dictionary:
 			nearest = id
 	if not nearest.is_empty():
 		return {"kind":"guide","label":"Guide","id":nearest}
+	var prop: Dictionary = bedroom.interaction_target(player.position)
+	if not prop.is_empty():
+		return prop
+	for id in Session.MOTH_IDS:
+		var moth: CharacterBody3D = bedroom.moths[id]
+		if session.rescued.has(id) and not session.encounters.has(id) and player.position.distance_to(moth.position)<1.5 and bedroom.clear_line(player.position,moth.position):
+			return {"kind":"listen","label":"Listen","id":id}
 	var pollen_distance := 1.05
 	var pollen_id := -1
 	for i in bedroom.pollen.size():
-		if session.pollen.has(i):
+		if session.pollen.has(i) or not bedroom.pollen_available(i):
 			continue
 		var point: Vector3 = bedroom.pollen[i].position
 		var distance := player.position.distance_to(point)
@@ -136,11 +146,17 @@ func context_target() -> Dictionary:
 	return {}
 
 func _context() -> void:
-	if neutral_required:
+	if neutral_required or paused or session.phase == "Completion":
 		return
 	# Always re-query at activation; a stale visible button grants no authority.
 	var target := context_target()
 	match target.get("kind",""):
+		"pencil","tie","fan":
+			if bedroom.activate_interaction(target.kind,player.position):
+				var text: String = {"pencil":"The Pencil Makes A Bridge To The Bed.","tie":"The Curtain Opens A Quiet Pollen Pocket.","fan":"The Fan Now Blows Toward The Window." if bedroom.fan_redirected else "The Fan Lifts You Toward The Shelf."}[target.kind]
+				_show_message(text,5)
+			else:
+				_show_message("Give The Object Some Room, Then Try Again.",4)
 		"push":
 			if bedroom.open_spool():
 				session.spool_open = true
@@ -154,6 +170,10 @@ func _context() -> void:
 			if session.collect(target.id):
 				bedroom.pollen[target.id].visible = false
 				_show_message("Moonlit Pollen Gathered",2)
+		"listen":
+			if session.listen(target.id):
+				var line: String = {"Lumen":"Lumen: The Lampshade Looks Like A Tiny Mountain.","Thimble":"Thimble: I Found A Quiet Perch Above The Picture.","Wisp":"Wisp: Thank You. I Can See The Moon Again."}[target.id]
+				_show_message(line,6)
 	_update_hud()
 
 func _update_followers(delta: float) -> void:
@@ -192,32 +212,56 @@ func _update_followers(delta: float) -> void:
 					_show_message(id+" Reached The Haven",4)
 		elif safe:
 			moth.velocity = Vector3.ZERO
-		if session.finished:
+		if session.phase == "Completion" and not controls.won:
 			_finish()
 			return
 
 func _finish() -> void:
+	completion_count += 1
 	controls.won = true
 	controls.clear_input()
-	player.steer = Vector2.ZERO
-	player.velocity = Vector3.ZERO
+	player.clear_motion()
 	player.set_physics_process(false)
 	_update_hud()
+
+func keep_exploring() -> void:
+	if paused or not session.keep_exploring():
+		return
+	controls.won = false
+	controls.clear_input()
+	player.clear_motion()
+	player.input_blocked = false
+	player.set_physics_process(true)
+	neutral_required = true
+	_show_message("Everyone Is Safe. Explore Perches And Gather The Remaining Pollen.",7)
+	_update_hud()
+
+func toggle_reduced_motion() -> void:
+	reduced_motion = not reduced_motion
+	controls.reduced_motion = reduced_motion
+	controls.clear_input()
+	player.set_reduced_motion(reduced_motion)
+	bedroom.reduced_motion = reduced_motion
+	for moth in bedroom.moths.values():
+		moth.get_child(1).set_reduced_motion(reduced_motion)
+	controls.queue_redraw()
 
 func _show_message(text: String, seconds: float) -> void:
 	message = text
 	message_time = seconds
 
 func _update_hud() -> void:
-	controls.detail = "%d / 3 Safe  ·  Pollen %d / 12" % [session.rescued.size(),session.pollen.size()]
-	controls.objective = "Lead Followers To The Window" if not session.recruited.is_empty() else "Find The Lost Moths"
+	controls.detail = "%d / 3 Safe  ·  Pollen %d / %d" % [session.rescued.size(),session.pollen.size(),bedroom.pollen.size()]
+	controls.objective = "All Moths Safe — Keep Exploring" if session.phase == "FreeExplore" else ("Lead Followers To The Window" if not session.recruited.is_empty() else "Find The Lost Moths")
 	controls.primary_text = "Takeoff" if player.mode == Moth.Mode.PERCHED else ("Land" if player.can_land() else "")
 	controls.context_text = context_target().get("label","")
 	controls.warning = clampf(exposure/2.5,0,1)
 	if message_time > 0:
 		controls.hint = message
 	elif bedroom.in_draft(player.position):
-		controls.hint = "The Draft Lifts You Toward The High Shelf"
+		controls.hint = "The Draft Blows Toward The Window" if bedroom.fan_redirected else "The Draft Lifts You Toward The High Shelf"
+	elif player.mode == Moth.Mode.PERCHED and not bedroom.perch_name_at(player.position).is_empty():
+		controls.hint = bedroom.perch_name_at(player.position)+": A Quiet Place To Scout"
 	else:
 		controls.hint = "Left: Move  ·  Right: Look  ·  Follow The Pollen To The Window"
 
@@ -232,6 +276,9 @@ func restart() -> void:
 	remove_child(bedroom)
 	bedroom = Bedroom.new()
 	add_child(bedroom)
+	bedroom.reduced_motion = reduced_motion
+	for moth in bedroom.moths.values():
+		moth.get_child(1).set_reduced_motion(reduced_motion)
 	player.reset_at(Bedroom.START)
 	player.yaw = -0.08
 	player.pitch = -0.12
@@ -240,6 +287,7 @@ func restart() -> void:
 	set_physics_process(true)
 	last_safe = Bedroom.START
 	exposure = 0
+	completion_count = 0
 	neutral_required = true
 	_show_message("A New Night. Three Lost Moths Need Your Help.",6)
 	_update_hud()

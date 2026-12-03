@@ -4,6 +4,8 @@ signal primary_pressed
 signal context_pressed
 signal pause_pressed
 signal restart_pressed
+signal keep_exploring_pressed
+signal reduced_motion_pressed
 signal look_changed(delta: Vector2)
 
 var move := Vector2.ZERO
@@ -27,6 +29,9 @@ var pause_center := Vector2.ZERO
 var restart_center := Vector2.ZERO
 var radius := 66.0
 var mouse_look := false
+var reduced_motion := false
+var continue_center := Vector2.ZERO
+var motion_center := Vector2.ZERO
 const STICK_RADIUS := 78.0
 const FONT_SIZE := 24
 var font: Font
@@ -56,7 +61,9 @@ func _layout() -> void:
 	primary_center = Vector2(safe.end.x-92,safe.end.y-90)
 	context_center = primary_center + Vector2(-20,-162)
 	pause_center = Vector2(safe.end.x-34,safe.position.y+34)
-	restart_center = Vector2(size.x/2.0,size.y/2.0+90)
+	restart_center = Vector2(size.x/2.0,size.y/2.0+115)
+	continue_center = Vector2(size.x/2.0,size.y/2.0+35)
+	motion_center = Vector2(size.x/2.0,size.y/2.0+195)
 	queue_redraw()
 
 func clear_input() -> void:
@@ -112,6 +119,10 @@ func _button_at(point: Vector2) -> String:
 		return "pause"
 	if (paused or won) and Rect2(restart_center-Vector2(140,34),Vector2(280,68)).has_point(point):
 		return "restart"
+	if won and Rect2(continue_center-Vector2(160,30),Vector2(320,60)).has_point(point):
+		return "continue"
+	if (paused or won) and Rect2(motion_center-Vector2(180,30),Vector2(360,60)).has_point(point):
+		return "motion"
 	if paused or won:
 		return ""
 	if not primary_text.is_empty() and point.distance_to(primary_center) <= radius:
@@ -150,6 +161,8 @@ func _release(index: int, point: Vector2, canceled: bool) -> void:
 				"context": context_pressed.emit()
 				"pause": pause_pressed.emit()
 				"restart": restart_pressed.emit()
+				"continue": keep_exploring_pressed.emit()
+				"motion": reduced_motion_pressed.emit()
 	queue_redraw()
 
 func _drag(index: int, point: Vector2, relative: Vector2) -> void:
@@ -175,7 +188,13 @@ func _centered(point: Vector2, text: String, size: int, color := Color("f3ead4")
 func _button(center: Vector2, text: String, r: float, enabled := true) -> void:
 	draw_circle(center,r,Color(0.06,0.1,0.16,0.72 if enabled else 0.35))
 	draw_arc(center,r,0,TAU,64,Color(0.85,0.89,0.87,0.8 if enabled else 0.25),2,true)
-	_centered(center+Vector2(0,8),text,24,Color("f5ead0") if enabled else Color("87929b"))
+	var color := Color("f5ead0") if enabled else Color("87929b")
+	if font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x > r*1.7 and " " in text:
+		var words := text.split(" ",false,1)
+		_centered(center+Vector2(0,-5),words[0],22,color)
+		_centered(center+Vector2(0,22),words[1],22,color)
+	else:
+		_centered(center+Vector2(0,8),text,24,color)
 
 func _draw() -> void:
 	if font == null:
@@ -205,8 +224,13 @@ func _draw() -> void:
 		var center := get_viewport_rect().size/2.0
 		_centered(center-Vector2(0,70),"All Three Moths Are Safe" if won else "Paused",40)
 		_centered(center-Vector2(0,20),"A Little Light Brought Everyone Home" if won else "Tap II Or Press Esc To Resume",23)
+		if won:
+			draw_style_box(panel_style,Rect2(continue_center-Vector2(160,30),Vector2(320,60)))
+			_centered(continue_center+Vector2(0,8),"Keep Exploring",24)
 		draw_style_box(panel_style,Rect2(restart_center-Vector2(140,34),Vector2(280,68)))
-		_centered(restart_center+Vector2(0,8),"Explore Again" if won else "Restart Bedroom",24)
+		_centered(restart_center+Vector2(0,8),"Restart Bedroom",24)
+		draw_style_box(panel_style,Rect2(motion_center-Vector2(180,30),Vector2(360,60)))
+		_centered(motion_center+Vector2(0,8),"Reduced Motion: "+("On" if reduced_motion else "Off"),23)
 		_button(pause_center,"II",34)
 		_centered(Vector2(get_viewport_rect().size.x/2.0,safe.end.y-18),"Godot Engine · godotengine.org/license",18,Color("9cb5c6"))
 

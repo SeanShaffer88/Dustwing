@@ -1,16 +1,16 @@
 # Dustwing
 
-An Android exploration prototype about a tiny moth guiding three lost moths to a moonlit bedroom window. Built with **Godot 4.7.2**, GDScript and the Compatibility renderer. All bedroom geometry, moth models and the icon are original procedural or vector art. The approved concept image is an art-direction reference; this first prototype uses simple low-poly geometry.
+An Android exploration prototype about a tiny moth guiding three lost moths to a moonlit bedroom window. Built with **Godot 4.7.2**, GDScript and the Compatibility renderer. All bedroom geometry, moth models and the icon are original procedural or vector art. The approved concept image is an art-direction reference; this prototype uses simple low-poly geometry.
 
 ## Play
 
-Install the supplied `Dustwing-prototype.apk` manually on an Android ARM64 device. This debug-signed prototype uses package `com.seanshaffer.dustwing`, version `0.1.0-prototype` (code 1). It does not contain ads, accounts, analytics or network features. The build does not request Internet or storage permissions. Installation and physical-device testing are separate from the offline checks performed here.
+Install the supplied `Dustwing-prototype-0.2.apk` manually on an Android ARM64 device. This debug-signed prototype uses package `com.seanshaffer.dustwing`, version `0.2.0-prototype` (code 2). It does not contain ads, accounts, analytics or network features. The build does not request Internet or storage permissions. Installation and physical-device testing are separate from the offline checks performed here.
 
-- Touch anywhere in the lower-left play area to create a **floating joystick**. Drag to move; release to stop walking or hover in flight.
+- Touch anywhere in the lower-left play area to create a **floating joystick**. Drag to move; release to stop walking or coast briefly before hovering in flight.
 - Swipe the right side to rotate the camera. While flying, forward movement follows the camera's yaw and pitch: look up to climb, down to descend. Sideways movement stays level.
 - Tap **Takeoff** while perched. **Land** appears when a valid surface is close below.
-- **Guide**, **Push** and **Collect** appear when the corresponding target is reachable. Actions are revalidated when pressed.
-- Tap **II** to pause. Focus loss also pauses; resume explicitly. Restart Bedroom resets the entire puzzle.
+- **Guide**, **Push**, **Roll Pencil**, **Release Tie**, **Redirect Fan**, **Listen** and **Collect** appear when the corresponding target is reachable. Actions are revalidated when pressed.
+- Tap **II** to pause. Focus loss also pauses; resume explicitly. The pause/completion menu includes Reduced Motion. Restart Bedroom resets the entire puzzle and keeps that preference during this app run.
 
 For host playtesting: **WASD** moves, hold **right mouse** and drag to look, **Space** takes off/lands, **E** activates the context action, **Esc** pauses. The floating stick and action circles also accept left mouse input.
 
@@ -23,6 +23,19 @@ For host playtesting: **WASD** moves, hold **right mouse** and drag to look, **S
 
 Pollen can be gathered with Collect. A moving light warns before returning the player to the last perch. Completed rescues remain safe; following moths remain in the room. Furniture provides cover. There is no feeding mechanic.
 
+## Explore After The Rescue
+
+Choose **Keep Exploring** after the third arrival to keep the same bedroom, three rescued moths and existing puzzle progress. Optional discoveries remain available; the completion screen does not repeat. Restart Bedroom begins a new rescue instead.
+
+- Roll the pencil from its safe contact point near the bedside table's front edge. It becomes a fixed, walkable ramp to the bed. If an actor occupies its route, make room first.
+- Redirect the desk fan toward the window, or restore its original upward draft. Direction blends over 0.4 seconds. The original rescue route uses the default upward mode.
+- Land on the lampshade, picture-frame ledge or curtain ledge to scout. The existing high shelf is another perch.
+- Release the curtain tie near the right side of the window to reveal a pollen pocket. The window haven remains accessible throughout.
+- Collect **15 pollen total**: the original 12 plus three optional perch discoveries. One stays hidden until the curtain opens.
+- Listen to each of the same three rescued moths for one original short line. These encounters add no extra rescue IDs.
+
+Flight banks visually, preserves a brief release glide and settles into neutral hover within 0.6 seconds in the tested fixed-step scenarios. Landing adds a short mesh-only settling pulse. Reduced Motion disables banking, landing pulses and curtain/fan/mote decorative movement while reducing wing amplitude. It preserves movement physics and the moving-light hazard; the camera never rolls with the moth.
+
 ## Develop
 
 Use the exact **Godot 4.7.2 stable** editor and matching export templates. No plugins, external asset downloads or runtime packages are required. Open `project.godot`, import, and run `main.tscn`.
@@ -31,7 +44,7 @@ Use the exact **Godot 4.7.2 stable** editor and matching export templates. No pl
 godot --headless --path . --editor --import
 godot --headless --path . --fixed-fps 60 --script tests/prototype_tests.gd
 godot --path . --resolution 1600x720 --script tests/render_smoke.gd
-godot --headless --path . --export-debug Android builds/Dustwing-prototype.apk
+godot --headless --path . --export-debug Android builds/Dustwing-prototype-0.2.apk
 ```
 
 The host's `godot.cmd` or console wrapper may not work; use the actual editor executable if necessary. `builds/` and `work/` must exist for export/capture commands. Configure the editor's Java SDK and Android SDK paths; do not commit local editor settings, signing keys or credentials. The prototype uses the prebuilt Android APK export template, not a Play Store AAB pipeline. Tests run locally and in CI; they explicitly reject zero-test runs.
