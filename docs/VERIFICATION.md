@@ -1,60 +1,72 @@
-# Prototype Verification
+# Version 0.2 Prototype Verification
 
-Verified on December 3, 2026, Windows host. Engine: `4.7.2.stable.official.ed1daf0bf`, actual GUI editor executable `%USERPROFILE%/AppData/Local/Programs/Godot/Godot_v4.7.2-stable_win64.exe`. The installed console wrapper was avoided using the previously documented paired-executable workaround. Builds/tests used `%USERPROFILE%/Repo/DevTools/Invoke-DevBuild.ps1` with explicit argument arrays and retained logs.
+Verified December 3, 2026 on Windows with Godot **4.7.2.stable.official.ed1daf0bf**, Compatibility renderer, Microsoft JDK 21.0.13.103 and Android SDK Build Tools 36.0.0. Final gate commands used the awaited `%USERPROFILE%/Repo/DevTools/Invoke-DevBuild.ps1` runner and actual engine `%USERPROFILE%/AppData/Local/Programs/Godot/Godot_v4.7.2-stable_win64.exe`. No Android device was accessed.
 
-## Completed Gates
+## Final Gates
 
-| Gate | Observed result | Local evidence directory under `%USERPROFILE%/Repo/DevTools/runs/` |
+Every engine and runner exit below was **0**, with empty engine stderr. Full stdout, stderr and result records remain under `%USERPROFILE%/Repo/DevTools/runs/`.
+
+| Gate | Result | Run directory |
 |---|---|---|
-| Final import/compilation | Engine and runner exit 0; stderr empty | `20261203T183427955Z-0a4dc71a4e6349739bad00752bee2d03` |
-| Final headless contracts and real route | **65 passed, 0 failed**; engine and runner exit 0; stderr empty | `20261203T183757603Z-251e9453ea22452c9e31905ba52ca7fb` |
-| Final native rendered contracts and route | **67 passed, 0 failed**, including two rendered captures; engine and runner exit 0; stderr empty | `20261203T183723886Z-cd2cf15a2a76473ca5d8089efed6e984` |
-| Final spawn render | Actual framebuffer **1600 × 720**; image save 0; engine and runner exit 0; stderr empty | `20261203T183758433Z-0d3687ac08b94b8c911123cd3ecb7dcf` |
-| Android ARM64 debug APK export | Engine and runner exit 0; export stderr empty | `20261203T183433660Z-0790ac3dd3934ed3bd288bfc72b8896c` |
-| Offline Android SDK verification | Helper exit 0; valid true; manifest, alignment, signature, badging and permissions all Pass | `%USERPROFILE%/Repo/Dustwing/work/android-artifact.json` |
+| Current-source clean import | Passed from a new source copy without `.godot/`, build outputs, screenshots or signing inputs | `20261203T192328237Z-6435c2e04cf34952b9c92a69c3bff873` |
+| Current-source clean headless suite | **165 passed, 0 failed** | `20261203T192345544Z-cf9cae57dc25456f83bc1195ace4e84d` |
+| Native rendered suite | **170 passed, 0 failed**, including five image-save assertions | `20261203T192135688Z-6e401f5037614854805bd29261cb80db` |
+| Spawn render | Actual **1600 × 720** framebuffer; image save 0 | `20261203T192603390Z-beb39b45b19b4c9e8312b31fc8c54dbf` |
+| ARM64 debug APK export | Completed, signed and engine-verified | `20261203T192346735Z-35c54475702f4f03ae42f2a830140ce5` |
+| Offline Android SDK checks | Helper exit **0**, valid **true**; manifest, alignment, signature, badging and permissions each **Pass**, each tool exit **0** | `%USERPROFILE%/Repo/Dustwing/work/android-artifact-0.2.json` |
 
-Each run directory retains `result.json`, `stdout.log` and `stderr.log`. Runtime source was frozen before the APK export; later changes were confined to excluded test harnesses and documentation. The final source-to-artifact inventory is `%USERPROFILE%/Repo/Dustwing/work/source-build-binding.json`.
+The final clean source is `%USERPROFILE%/Repo/Dustwing/work/clean-import-0.2-camera`. It contains only project/main/export files, the original icon, Godot notice, six runtime scripts and two tests. Runtime files were frozen before export. `%USERPROFILE%/Repo/Dustwing/work/source-build-binding-0.2.json` records their SHA-256 identities and final APK hash. Subsequent edits were documentation and CI only.
 
-## What The Tests Exercise
+## Exercised Behavior
 
-Pure contracts reject unknown/duplicate rescue IDs, prevent recruitment from counting as rescue, enforce Wisp's closed route and unique pollen collection. Real engine-dispatched contacts prove simultaneous joystick/camera/action ownership, unrelated release handling, cancellation, deadzone reset, pause/resume, layout reset and focus-loss input retirement. Context tests cover line of sight, range revalidation, spool displacement-side rejection, Collect and collision-resolved Land.
+The original no-teleport rescue route remains: actual engine-dispatched multitouch steers the real collision body to Lumen, opens the spool, guides Wisp physically out of the storage nook, rides the default upward draft to Thimble and escorts all three into the haven. Recruitment does not count as rescue. Duplicate/unknown IDs, unique pollen, LOS/range revalidation, support-checked landing, roof/camera boundaries, pause/focus/layout input retirement and 30/60/120 Hz wall bounds remain covered.
 
-The integrated route restarts at the normal spawn, then navigates the actual `CharacterBody3D` using `Input.parse_input_event` touch events. It guides Lumen, physically pushes the spool, guides Wisp through the doorway, waits for Wisp to exit before climbing, rides the real draft to the shelf, guides Thimble and escorts all three into the haven. No player teleport or direct rescue-state mutation substitutes for this route. Separate boundary fixtures explicitly reposition actors and are identified in the harness. They test valid under-roof breadcrumbs, Wisp's physical overhang exit and a legal near-ceiling player center at y=9.84 with the camera inside the room. Wall collisions are checked at 30, 60 and 120 physics ticks per second. These bounds are not frame-rate or device-performance benchmarks.
+New contracts cover Completion → FreeExplore occurring once, the retained three-rescue outcome, resumed household motion, cleared contacts, post-completion pollen collection, known/unique Listen encounters, pause, puzzle reset and retained Reduced Motion. Optional puzzle fixtures deliberately reposition actors and are separate from the required no-teleport rescue route.
 
-Independent review found and corrected two boundary issues: upward-offset follower breadcrumbs could enter a ceiling, and an upward-offset camera ray origin could start inside one. Both now use the actual collision-resolved player center. The final regressions exercise those cases.
+The suite activates Roll Pencil through actual contextual touch, rejects occluded/out-of-range/paused/duplicate uses and occupied player/follower sweep volumes, then **physically walks the fixed ramp from table to bed**. Fan tests verify bounded finite wind, actual neutral-flight displacement and the 0.4-second direction blend at 30, 60 and 120 Hz. Curtain pollen is hidden/unavailable before release; the action rejects an occupied volume, reveals the point and permits collection afterward.
 
-One earlier native under-roof fixture stopped at approximately `(-6, 4.059436, 3.220313)` while the complete room route still reached three rescues. Its original cause was not established; the failed run remains at `20261203T183337459Z-4e804924f56242dfb71c125b3d5c7f8e`. The harness now isolates its native window from desktop focus/keyboard input, waits for the moved StaticBody transform to reach physics, and records additional stalled-route state. Final isolated native and headless runs passed. Normal game focus-loss behavior is unchanged and separately tested. This does not establish universal solver or hardware behavior.
+A connected actual touch-flight sequence **lands through collision on the lampshade, picture-frame and curtain ledges**. Flight tests at 30, 60 and 120 Hz cover bounded bank/speed, initial release momentum, neutral settlement, combined power plus draft, neutral draft preservation, level camera, non-finite look rejection, transition clearing and matching movement with Reduced Motion enabled. Fixed-step coast observations retire the final integration before inspection; they are not physical touch-latency measurements. Landing feedback changes the mesh envelope without moving its collision body.
 
-## Reproduce The Commands
+## Visual Review And Camera Fixes
 
-Execute from `%USERPROFILE%/Repo/Dustwing` using the actual executable above:
+Actual host captures were inspected separately from the approved generated mockup. The mockup is art direction, not running-game evidence. Five rendered route images show flight, completion, the walked bridge, a tight-camera boundary and free exploration near the opened curtain. A separate spawn capture uses the same final runtime. All are **1600 × 720**; hashes remain in runner records.
+
+Independent review caught close-camera self-occlusion. The final code hides only the local moth mesh below a 0.7-unit camera gap, restores it above 0.9 and retains state between thresholds. Seven regressions cover near-wall hiding, restoration, hysteresis, pause and Reduced Motion.
+
+Non-solid curtain cloth exposed a second boundary. Conservative camera-only bounds cover fold sway and follow the opened pocket cover. Camera rays use numeric mask **9** (world bit 1 plus camera-only bit 8); character movement/landing remain mask **1**. Tests verify separation, a legal curtain-perch origin outside those bounds and a room-facing camera in front of the cloth. The final PNG was visually reviewed: room and HUD are visible again, with some foreground geometry expected at this close perch.
+
+World labels hide closer than 3 camera units and beyond 14, preventing nearby enlarged labels from covering HUD warnings. Reduced Motion removes visual banking/settling/curtain/fan/mote animation and reduces wing amplitude while preserving movement and moving-light rules. The camera never rolls with the moth.
+
+## Final Artifact
+
+- APK: `%USERPROFILE%/Repo/Dustwing/builds/Dustwing-prototype-0.2.apk`.
+- Size: **28,436,095 bytes**.
+- SHA-256: `D5DAB72CBD38E4C079EFE37151FFB4630FB45BC295F3361614434AE7AB23CE6B`.
+- Package `com.seanshaffer.dustwing`; version `0.2.0-prototype`; code **2**.
+- **arm64-v8a only**; minimum SDK **24**; target SDK **36**; landscape; debug-signed.
+- No requested permissions, Internet, storage, ads, accounts, analytics or external service.
+- Tests, work files, build outputs, docs and CI are excluded. Godot's MIT notice is included.
+
+The manifest step retains the stock-template themed-icon warning about `res/mipmap-anydpi-v26/themed_icon.xml`; every SDK step returned exit 0. The warning is preserved rather than claiming an absence of diagnostics.
+
+The original `builds/Dustwing-prototype.apk` is preserved with SHA-256 `DF95138251F49576560C83D185660E349EC53B9D4D946747FE94DBBB24A05C46`. Its evidence remains in `VERIFICATION-0.1.md`. Intermediate 0.2 exports were superseded by the camera fixes and are not the final artifact above.
+
+## Reproduce And Retained Corrections
+
+Use these argument arrays with the actual executable from the selected source directory:
 
 ```text
 --headless --path . --editor --import
 --headless --path . --fixed-fps 60 --script tests/prototype_tests.gd
 --path . --fixed-fps 60 --resolution 1600x720 --position 40,40 --script tests/prototype_tests.gd
 --path . --resolution 1600x720 --position 40,40 --script tests/render_smoke.gd
---headless --path . --export-debug Android builds/Dustwing-prototype.apk
+--headless --path . --export-debug Android builds/Dustwing-prototype-0.2.apk
 ```
 
-`tests/prototype_tests.gd` has a 150-second watchdog and exits nonzero on failure. The exact counted sentinel is `DUSTWING_TEST_RESULT passed=N failed=0`. CI rejects zero tests and engine script/error output.
+The watchdog is 150 seconds. Tests exit nonzero on failure and print `DUSTWING_TEST_RESULT passed=N failed=0`. CI rejects zero tests and script/error output.
 
-## Artifact And Offline Android Evidence
-
-APK: `%USERPROFILE%/Repo/Dustwing/builds/Dustwing-prototype.apk`.
-
-- Size: **28,423,807 bytes**.
-- SHA-256: `DF95138251F49576560C83D185660E349EC53B9D4D946747FE94DBBB24A05C46`.
-- ABI inventory: **arm64-v8a only**.
-- Manifest package: `com.seanshaffer.dustwing`; version name `0.1.0-prototype`; version code `1`.
-- Minimum SDK **24**; target SDK **36**; landscape; debug-signed.
-- Permission output contains the package line and **no requested permissions**.
-- Test scripts, work files, docs, build files and CI files are excluded from the APK. Godot's MIT license text is included, with its license URL visible on the pause/completion screen.
-
-Offline inspection used Android SDK Build Tools 36.0.0 and Microsoft JDK 21.0.13.103. All five SDK steps returned exit 0. Manifest inspection emitted the stock-template warning: `resource com.godot.game:mipmap/themed_icon for config 'anydpi-v26' is a file reference to 'res/mipmap-anydpi-v26/themed_icon.xml' but no such path exists.` This warning is preserved; the APK otherwise passed the helper's bounded checks.
-
-Final scene images are `work/dustwing-bedroom.png`, `work/dustwing-flight.png` and `work/dustwing-rescued.png`, each decoded at 1600 × 720. Their hashes are retained in the respective runner records.
+The initial import reported a Bedroom preload failure. Early direct GUI shell probes were not reliably awaited and do **not** establish engine success. An awaited `--check-only` located an extra indent at `bedroom.gd:235`; a targeted correction removed it. A resting pencil initially overlapped spawn and failed its position regression; moving it to z=5.0 removed that overlap. A later test-only Dictionary inference error was corrected from exact stderr. Failed records remain in `20261203T190035229Z-ab93e44b99c94580a61036149deccbe9`, `20261203T190410557Z-a3a877c8221548de89c6ae69cb4b5b4d`, `20261203T190424658Z-1f2d5f5bf3c243fc9c62aa23817e490f` and `20261203T192108064Z-a4225b6a9255412d8eb6a651f21d1b4f`. Final gates use awaited runner evidence. Read-only process inventory found no surviving Godot processes after the bounded probes.
 
 ## Limits
 
-No ADB server, installation, phone or emulator execution occurred. Physical Galaxy S24 Ultra startup, multitouch comfort, Android pause/resume, thermal behavior, frame time, accessibility and broad GPU compatibility remain unperformed. Host rendering and synthetic input do not prove those properties. ZIP alignment is not an ELF 16 KiB segment-compatibility qualification. Debug export is not store eligibility or a release. Asset structural checks may retain Unknown for unsupported SVG decoding; actual Godot import and host rendering establish only this project/engine case. GitHub CI and independent final review are recorded separately by the controller.
+No ADB, installation, emulator or phone execution occurred. Galaxy S24 Ultra startup, physical multitouch comfort, Android lifecycle, accessibility, thermal behavior, latency, frame time and broad GPU compatibility remain unperformed. Host rendering and synthetic input do not qualify them. ZIP alignment is not ELF 16 KiB segment certification. This is a debug prototype, not a Play Store AAB or release. No alpha tag/release is created. GitHub CI and independent final audit are recorded by the controller.

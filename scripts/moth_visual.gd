@@ -3,8 +3,14 @@ extends Node3D
 var wings: Array[Node3D] = []
 var phase := 0.0
 var flying := false
+var reduced_motion := false
+var pose_root: Node3D
+var landing_remaining := 0.0
+const LANDING_DURATION := 0.18
 
 func _ready() -> void:
+	pose_root = Node3D.new()
+	add_child(pose_root)
 	var cream := StandardMaterial3D.new()
 	cream.albedo_color = Color("e1d1a7")
 	cream.roughness = 0.92
@@ -17,10 +23,10 @@ func _ready() -> void:
 	body.mesh = body_mesh
 	body.material_override = cream
 	body.rotation.x = PI / 2.0
-	add_child(body)
+	pose_root.add_child(body)
 	for side in [-1.0, 1.0]:
 		var pivot := Node3D.new()
-		add_child(pivot)
+		pose_root.add_child(pivot)
 		wings.append(pivot)
 		var wing := MeshInstance3D.new()
 		var vertices := PackedVector3Array([Vector3(0,0,-0.12),Vector3(side*0.43,0,0.11),Vector3(side*0.22,0,0.3),Vector3(side*0.05,0,0.12)])
@@ -54,10 +60,32 @@ func _ready() -> void:
 		antenna.position = Vector3(side*0.075,0.09,-0.2)
 		antenna.rotation.z = -side*0.45
 		antenna.material_override = cream
-		add_child(antenna)
+		pose_root.add_child(antenna)
 
 func animate(delta: float, active: bool) -> void:
 	flying = active
 	phase += delta * (28.0 if active else 1.7)
 	for i in wings.size():
-		wings[i].rotation.z = sin(phase) * (0.52 if active else 0.045) * (-1.0 if i == 0 else 1.0)
+		var amplitude := (0.16 if reduced_motion else 0.52) if active else 0.045
+		wings[i].rotation.z = sin(phase) * amplitude * (-1.0 if i == 0 else 1.0)
+	landing_remaining = maxf(0.0,landing_remaining-delta)
+	if reduced_motion or landing_remaining <= 0.0:
+		pose_root.scale = Vector3.ONE
+	else:
+		# A short mesh-only settling pulse never moves the collision body or camera.
+		var settle := sin((1.0-landing_remaining/LANDING_DURATION)*PI)
+		pose_root.scale = Vector3(1.0+settle*0.06,1.0-settle*0.09,1.0+settle*0.03)
+
+func landing_feedback() -> void:
+	if not reduced_motion:
+		landing_remaining = LANDING_DURATION
+
+func clear_feedback() -> void:
+	landing_remaining = 0.0
+	if is_instance_valid(pose_root):
+		pose_root.scale = Vector3.ONE
+
+func set_reduced_motion(enabled: bool) -> void:
+	reduced_motion = enabled
+	if enabled:
+		clear_feedback()

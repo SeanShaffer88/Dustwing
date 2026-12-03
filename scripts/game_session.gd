@@ -7,6 +7,9 @@ var rescued: Dictionary = {}
 var pollen: Dictionary = {}
 var spool_open := false
 var finished := false
+var phase := "Rescue"
+var encounters: Dictionary = {}
+const POLLEN_COUNT := 15
 
 func recruit(id: String) -> bool:
 	if not id in MOTH_IDS or rescued.has(id) or recruited.has(id):
@@ -22,12 +25,26 @@ func arrive(id: String) -> bool:
 	rescued[id] = true
 	recruited.erase(id)
 	finished = rescued.size() == MOTH_IDS.size()
+	if finished:
+		phase = "Completion"
 	return true
 
 func collect(id: int) -> bool:
-	if id < 0 or pollen.has(id):
+	if id < 0 or id >= POLLEN_COUNT or pollen.has(id):
 		return false
 	pollen[id] = true
+	return true
+
+func keep_exploring() -> bool:
+	if not finished or phase != "Completion":
+		return false
+	phase = "FreeExplore"
+	return true
+
+func listen(id: String) -> bool:
+	if not id in MOTH_IDS or not rescued.has(id) or encounters.has(id):
+		return false
+	encounters[id] = true
 	return true
 
 func reset() -> void:
@@ -36,3 +53,5 @@ func reset() -> void:
 	pollen.clear()
 	spool_open = false
 	finished = false
+	phase = "Rescue"
+	encounters.clear()

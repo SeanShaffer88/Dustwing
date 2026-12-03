@@ -19,7 +19,7 @@ func _run() -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var image := root.get_texture().get_image()
-	var result := image.save_png("res://work/dustwing-bedroom.png")
+	var result := image.save_png("res://work/dustwing-0.2-bedroom.png")
 	print("DUSTWING_RENDER size=%s save_exit=%d" % [image.get_size(),result])
 	game.queue_free()
 	await process_frame

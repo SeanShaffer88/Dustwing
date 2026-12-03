@@ -62,7 +62,7 @@ jobs:
       - name: Run Gameplay And Touch Contracts
         run: |
           set -euo pipefail
-          timeout 180s godot --headless --path . --script tests/prototype_tests.gd 2>&1 | tee "$RUNNER_TEMP/dustwing-tests.log"
+          timeout 180s godot --headless --path . --fixed-fps 60 --script tests/prototype_tests.gd 2>&1 | tee "$RUNNER_TEMP/dustwing-tests.log"
           if grep -Eq 'SCRIPT ERROR:|(^|[[:space:]])ERROR:' "$RUNNER_TEMP/dustwing-tests.log"; then
             echo 'Godot reported a test runtime error.' >&2
             exit 1

@@ -68,7 +68,9 @@ func _run() -> void:
 	check(state.collect(0) and not state.collect(0),"pollen counted once")
 	state.reset()
 	check(state.rescued.is_empty() and state.pollen.is_empty() and not state.spool_open,"session reset")
-	check(game.bedroom.moths.size()==3 and game.bedroom.pollen.size()==12,"three distinct moths and twelve pollen")
+	check(game.bedroom.moths.size()==3 and game.bedroom.pollen.size()==15,"three distinct moths and fifteen pollen")
+	check(not state.collect(15) and not state.listen("Unknown"),"optional IDs are bounded")
+	check(not state.keep_exploring(),"free exploration requires completed rescue outcome")
 	check(game.player.mode==0,"spawn perched on bedside table")
 	check(not game.bedroom.clear_line(Vector3(-6,3.3,4.2),Vector3(-6,3.3,2)),"closed spool blocks physical route")
 	# Real dispatch: independent fingers steer, orbit and activate Takeoff together.
@@ -149,6 +151,36 @@ func _run() -> void:
 	await frames(3)
 	check(game.player.camera.global_position.y < 10.0,"camera remains inside room near ceiling")
 	check(game.bedroom.clear_line(game.player.position,game.player.camera.global_position),"camera obstruction ray begins at collision-safe center")
+	game.player.position = Vector3(-8.84,4,0)
+	game.player.clear_motion()
+	game.player.yaw = -PI/2
+	game.player.pitch = 0
+	await frames(3)
+	check(not game.player.model.visible,"local moth mesh hides when wall pinches camera")
+	game.toggle_pause()
+	await frames(3)
+	check(not game.player.model.visible,"pause preserves near-camera visibility state")
+	game.toggle_pause()
+	game.player.set_reduced_motion(true)
+	await frames(3)
+	check(not game.player.model.visible,"Reduced Motion does not bypass near-camera hiding")
+	game.player.position = Vector3(-8.1,4,0)
+	game.player.clear_motion()
+	await frames(3)
+	check(not game.player.model.visible,"camera hide hysteresis retains hidden state in threshold band")
+	game.player.position = Vector3(-7.8,4,0)
+	game.player.clear_motion()
+	await frames(3)
+	check(game.player.model.visible,"camera restores player beyond show threshold")
+	game.player.position = Vector3(-8.1,4,0)
+	game.player.clear_motion()
+	await frames(3)
+	check(game.player.model.visible,"camera hide hysteresis retains visible state in threshold band")
+	game.player.position = Vector3(-4,4,0)
+	game.player.clear_motion()
+	await frames(3)
+	check(game.player.model.visible,"local moth mesh returns in open camera space")
+	game.player.set_reduced_motion(false)
 	# Restart establishes the real route starting point. No teleport follows.
 	game.restart()
 	await frames(4)
@@ -182,7 +214,7 @@ func _run() -> void:
 	check(game.context_target().get("id","")=="Thimble","Thimble Guide available at shelf")
 	tap(game.controls.context_center)
 	check(game.session.recruited.has("Thimble"),"Guide recruits Thimble")
-	await capture("dustwing-flight.png")
+	await capture("dustwing-0.2-flight.png")
 	check(await fly_to(Vector3(-2.5,6.9,-3.1)),"navigated around shelf book obstruction")
 	check(await fly_to(Vector3(-1.8,6.0,-5.6)),"navigated toward window")
 	check(await fly_to(Vector3(0,4.2,-8.2)),"navigated into moonlit haven")
@@ -192,7 +224,8 @@ func _run() -> void:
 		await physics_frame
 	check(game.session.rescued.size()==3,"all three followers physically reached safe zone")
 	check(game.session.finished and game.controls.won,"three unique rescues show completion")
-	await capture("dustwing-rescued.png")
+	await capture("dustwing-0.2-rescued.png")
+	await upgrade_checks()
 	game._checkpoint_return()
 	check(game.session.rescued.size()==3,"checkpoint return preserves completed rescues")
 	print("ROUTE_END player=%s followers=%s" % [game.player.position,game.session.rescued.keys()])
@@ -200,6 +233,8 @@ func _run() -> void:
 	await frames(3)
 	check(not game.session.finished and game.session.rescued.is_empty() and not game.session.spool_open,"Replay resets rescue and puzzle state")
 	check(game.follower_paths.is_empty(),"Replay clears follower paths")
+	check(not game.bedroom.pencil_open and not game.bedroom.tie_released and not game.bedroom.fan_redirected and game.session.encounters.is_empty() and game.session.phase=="Rescue","restart restores all optional puzzle state")
+	check(game.reduced_motion and game.player.reduced_motion and game.bedroom.reduced_motion,"restart retains Reduced Motion preference")
 	# Collision and frame-rate contracts use real physics at each requested tick rate.
 	for hz in [30,60,120]:
 		Engine.physics_ticks_per_second = hz
@@ -214,12 +249,179 @@ func _run() -> void:
 		check(game.player.position.x > -9.0 and game.player.position.x < -8.5,"wall collision bounds at %d Hz" % hz)
 		touch(10,Vector2(170,580),false)
 	Engine.physics_ticks_per_second = 60
+	await flight_checks()
 	game.controls.clear_input()
 	game.queue_free()
 	await process_frame
 	await process_frame
 	print("DUSTWING_TEST_RESULT passed=%d failed=%d" % [passed,failed])
 	quit(0 if failed==0 else 1)
+
+func upgrade_checks() -> void:
+	var count: int = game.completion_count
+	var frozen_time: float = game.bedroom.time
+	await frames(12)
+	check(game.bedroom.time==frozen_time,"completion freezes household animation")
+	touch(7,Vector2(200,500),true)
+	tap(game.controls.continue_center)
+	check(game.session.phase=="FreeExplore" and game.session.finished and game.session.rescued.size()==3,"Keep Exploring preserves three-rescue outcome")
+	check(game.controls.move_finger==-1 and game.controls.button_fingers.is_empty(),"Keep Exploring retires held contacts")
+	await frames(3)
+	check(game.bedroom.time>frozen_time and not game.controls.won,"free exploration resumes household simulation")
+	check(not game.session.keep_exploring() and game.completion_count==count,"completion transition occurs once")
+	check(not game.bedroom.pollen[14].visible and not game.bedroom.pollen_available(14),"curtain pollen starts hidden and unavailable")
+	check(not game.bedroom.activate_interaction("tie",Vector3.ZERO),"optional action revalidates range")
+	# Optional prop fixtures remain separate from the preceding no-teleport rescue route.
+	game.player.reset_at(Vector3(-2.3,3.13,6.15))
+	await frames(3)
+	check(game.context_target().get("kind","")=="pencil","safe pencil anchor exposes contextual action")
+	game.toggle_pause()
+	var pencil_position: Vector3 = game.bedroom.pencil.position
+	game._context()
+	check(not game.bedroom.pencil_open and game.bedroom.pencil.position==pencil_position,"paused action cannot move pencil")
+	tap(game.controls.motion_center)
+	check(game.reduced_motion and game.player.reduced_motion,"Reduced Motion toggles through touch menu")
+	game.toggle_pause()
+	await frames(3)
+	# Temporary opaque fixture verifies LOS, then retires before normal play.
+	var anchor: Vector3 = Bedroom.PENCIL_ANCHOR
+	var old_point: Vector3 = game.player.position
+	game.player.position = anchor+Vector3(0,0,0.9)
+	var blocker: Node3D = game.bedroom.box("TestOccluder",anchor+Vector3(0,0,0.45),Vector3(0.7,0.7,0.12),"000000")
+	await frames(2)
+	check(game.bedroom.interaction_target(game.player.position).get("kind","")!="pencil","pencil context rejects occluded anchor")
+	blocker.queue_free()
+	await frames(2)
+	game.player.position = old_point
+	# Both actor layers are included in conservative swept/destination checks.
+	var lumen: CharacterBody3D = game.bedroom.moths.Lumen
+	var lumen_position: Vector3 = lumen.position
+	lumen.position = Bedroom.PENCIL_END
+	await frames(2)
+	check(not game.bedroom.activate_interaction("pencil",anchor),"pencil sweep rejects occupied follower destination")
+	lumen.position = lumen_position
+	game.player.position = Bedroom.PENCIL_END
+	await frames(2)
+	check(not game.bedroom.activate_interaction("pencil",anchor),"pencil sweep rejects occupied player destination")
+	game.player.position = old_point
+	await frames(2)
+	game._update_hud()
+	tap(game.controls.context_center)
+	check(game.bedroom.pencil_open,"Roll Pencil places fixed shortcut")
+	check(not game.bedroom.activate_interaction("pencil",anchor),"pencil action applies once")
+	# Walk the real sloped collider from the table edge onto the bed.
+	game.player.reset_at(Vector3(-2.35,3.14,4))
+	game.player.yaw = -PI/2
+	game.player.pitch = 0
+	game.neutral_required = false
+	await frames(3)
+	touch(10,Vector2(170,580),true)
+	drag(10,Vector2(170,502),Vector2(0,-78))
+	var stayed_perched := true
+	for i in range(185):
+		await physics_frame
+		stayed_perched = stayed_perched and game.player.mode==0
+	touch(10,Vector2(170,580),false)
+	check(game.player.position.x > 1.3 and stayed_perched,"physically walked pencil bridge from table to bed")
+	await capture("dustwing-0.2-bridge.png")
+	# The original upward fan is retained until explicitly redirected.
+	check(game.bedroom.draft_velocity_at(Vector3(-5,4,0)).is_equal_approx(Vector3.UP*2.2),"default fan preserves upward rescue route")
+	game.player.reset_at(Vector3(-5,3.1,0.8))
+	game.player.mode = 1
+	await frames(3)
+	game._update_hud()
+	tap(game.controls.context_center)
+	check(game.bedroom.fan_redirected,"Redirect Fan contextual touch")
+	var before: Vector3 = game.bedroom.draft_direction
+	game.toggle_pause()
+	await frames(15)
+	check(game.bedroom.draft_direction==before,"pause freezes fan direction blend")
+	game.toggle_pause()
+	await frames(35)
+	var wind: Vector3 = game.bedroom.draft_velocity_at(Vector3(-5,4,0))
+	check(wind.is_finite() and absf(wind.length()-2.2)<0.01 and wind.z < -1.0 and wind.y>0,"redirected draft is finite bounded and windowward")
+	game.player.reset_at(Vector3(-5,4.0,0))
+	game.player.mode = 1
+	await frames(20)
+	check(game.player.position.z < -0.1 and game.player.position.y>4.1,"redirected fan changes actual neutral flight trajectory")
+	game.player.position = Bedroom.FAN_ANCHOR
+	game.player.clear_motion()
+	check(game.bedroom.activate_interaction("fan",game.player.position),"fan can restore upward mode")
+	await frames(35)
+	check(not game.bedroom.fan_redirected and game.bedroom.draft_direction.is_equal_approx(Vector3.UP),"restored fan converges to upward direction")
+	game.player.position = Bedroom.FAN_ANCHOR
+	game.player.clear_motion()
+	check(game.bedroom.activate_interaction("fan",game.player.position),"fan redirect remains explicitly repeatable")
+	# Actual touch flight and collision-resolved landing on all new perches.
+	game.player.reset_at(Vector3(-5,4.5,3.5))
+	game.player.mode = 1
+	for name in ["Lampshade","Picture Frame","Curtain Ledge"]:
+		var perch: Vector3 = game.bedroom.perch_points[name]
+		var approach: Vector3 = perch+Vector3(0,1.2,0)
+		if name=="Picture Frame":
+			check(await fly_to(Vector3(0,7.4,3.5)),"flew across room above bed")
+			check(await fly_to(Vector3(7.5,7.4,3.5)),"flew toward picture-frame perch")
+		elif name=="Curtain Ledge":
+			check(await fly_to(Vector3(7.8,7.4,-3.5)),"flew around wardrobe toward curtain")
+			check(await fly_to(Vector3(3.9,7.4,-6.5)),"flew toward window curtain perch")
+		check(await fly_to(approach),"flew above "+name+" perch")
+		check(await fly_to(perch+Vector3.UP*0.54),"descended within landing range at "+name)
+		await frames(30)
+		game._update_hud()
+		check(game.player.can_land(),name+" exposes valid landing support")
+		tap(game.controls.primary_center)
+		await frames(35)
+		check(game.player.mode==0 and game.player.is_on_floor() and game.bedroom.perch_name_at(game.player.position)==name,"physically landed on "+name+" perch")
+		if name!="Curtain Ledge":
+			tap(game.controls.primary_center)
+			await frames(10)
+	# Hidden pocket opens only through the revalidated tie action.
+	game.player.position = game.bedroom.pollen[14].position
+	check(game.context_target().get("kind","")!="collect","hidden curtain pollen cannot expose Collect")
+	game.player.position = game.bedroom.curtain_panel.position
+	await frames(2)
+	check(not game.bedroom.activate_interaction("tie",Bedroom.TIE_ANCHOR),"curtain sweep rejects occupied player volume")
+	game.player.position = Bedroom.TIE_ANCHOR+Vector3(0,0,0.4)
+	game.player.clear_motion()
+	game.player.mode = 1
+	await frames(2)
+	game._update_hud()
+	check(game.context_target().get("kind","")=="tie","curtain tie exposes contextual action")
+	tap(game.controls.context_center)
+	check(game.bedroom.tie_released and game.bedroom.pollen_available(14) and game.bedroom.pollen[14].visible,"Release Tie reveals optional pollen pocket")
+	check(game.bedroom.curtain_camera_panel.position==game.bedroom.curtain_panel.position,"curtain camera bounds follow opened cover")
+	check(not game.bedroom.activate_interaction("tie",Bedroom.TIE_ANCHOR),"curtain tie applies once")
+	game.player.position = game.bedroom.pollen[14].position+Vector3(0,0,0.25)
+	await frames(2)
+	game._update_hud()
+	tap(game.controls.context_center)
+	check(game.session.pollen.has(14) and game.session.finished,"collect hidden pollen after completion preserves rescue outcome")
+	await capture("dustwing-0.2-camera-tight.png")
+	# Keep the tight-wall visibility proof, then swipe back toward the bedroom
+	# for a readable free-exploration delivery view without moving the actor.
+	touch(11,Vector2(1000,340),true)
+	drag(11,Vector2(1000,340),Vector2(-angle_difference(game.player.yaw,PI)/0.004,-(-0.05-game.player.pitch)/0.0035))
+	touch(11,Vector2(1000,340),false)
+	await frames(3)
+	check(game.player.camera.global_position.z > -9.3,"camera stays in front of curtain cloth when looking into room")
+	var camera_ray := PhysicsRayQueryParameters3D.create(game.player.global_position,game.player.global_position+Vector3(0,0,-2),8)
+	var cloth_hit: Dictionary = game.player.get_world_3d().direct_space_state.intersect_ray(camera_ray)
+	check(not cloth_hit.is_empty() and cloth_hit.position.distance_to(game.player.global_position)>0.15,"legal curtain perch origin lies outside camera-only cloth bounds")
+	check(game.player.collision_mask==1 and game.bedroom.curtain_camera_panel.collision_layer==8,"curtain camera geometry does not enter character movement mask")
+	await capture("dustwing-0.2-curtain.png")
+	# Meet exactly the same rescued moths; no fourth rescue is created.
+	game.player.position = game.bedroom.moths.Lumen.position+Vector3(0,0,0.7)
+	await frames(2)
+	game._update_hud()
+	tap(game.controls.context_center)
+	check(game.session.encounters.size()==1 and not game.session.listen("Lumen") and not game.session.listen("Unknown"),"Listen records one known rescued-moth encounter")
+	game.toggle_pause()
+	var world_time: float = game.bedroom.time
+	await frames(12)
+	check(game.paused and game.bedroom.time==world_time,"free exploration retains pause semantics")
+	game.toggle_pause()
+	await frames(2)
+	check(game.session.rescued.size()==3 and game.completion_count==count,"free exploration never repeats rescue completion")
 
 func capture(filename: String) -> void:
 	if DisplayServer.get_name() == "headless":
@@ -230,6 +432,82 @@ func capture(filename: String) -> void:
 	var result := image.save_png("res://work/"+filename)
 	check(result==OK,"rendered route capture "+filename)
 	print("DUSTWING_ROUTE_RENDER %s size=%s" % [filename,image.get_size()])
+
+func flight_checks() -> void:
+	game.set_physics_process(false)
+	game.player.set_physics_process(false)
+	for hz in [30,60,120]:
+		Engine.physics_ticks_per_second = hz
+		var wind_before: Vector3 = game.bedroom.draft_direction
+		var fan_changed: bool = game.bedroom.activate_interaction("fan",Bedroom.FAN_ANCHOR)
+		var continuous_start: bool = game.bedroom.draft_direction==wind_before
+		for i in range(int(ceil(hz*0.4))):
+			game.bedroom.advance(1.0/hz)
+		check(fan_changed and continuous_start and game.bedroom.draft_direction.is_equal_approx(game.bedroom.draft_target),"fan blend reaches target in four-tenths second at %d Hz" % hz)
+		var normal = load("res://scripts/moth_controller.gd").new()
+		var reduced = load("res://scripts/moth_controller.gd").new()
+		game.add_child(normal)
+		game.add_child(reduced)
+		normal.reset_at(Vector3(-3,8,7.0))
+		reduced.reset_at(Vector3(-3,8,7.0))
+		normal.mode = 1
+		reduced.mode = 1
+		normal.pitch = 0
+		reduced.pitch = 0
+		reduced.set_reduced_motion(true)
+		normal.steer = Vector2(0.65,-0.4)
+		reduced.steer = normal.steer
+		var finite_bounded := true
+		var bank_bounded := true
+		for i in range(int(ceil(hz*0.4))):
+			await physics_frame
+			finite_bounded = finite_bounded and normal.velocity.is_finite() and normal.velocity.length()<=normal.MAX_TOTAL_SPEED+0.001
+			bank_bounded = bank_bounded and absf(normal.bank_angle)<=normal.MAX_BANK_ANGLE+0.001
+		check(finite_bounded and bank_bounded,"bounded flight and twelve-degree bank at %d Hz" % hz)
+		check(reduced.bank_angle==0 and normal.position.is_equal_approx(reduced.position) and normal.velocity.is_equal_approx(reduced.velocity),"Reduced Motion preserves flight physics at %d Hz" % hz)
+		check(absf(normal.camera.rotation.z)<0.001,"camera remains level during banking at %d Hz" % hz)
+		var released: Vector3 = normal.position
+		normal.steer = Vector2.ZERO
+		reduced.steer = Vector2.ZERO
+		await frames(1)
+		check(normal.velocity.length()>0,"short glide retains initial momentum at %d Hz" % hz)
+		await frames(int(ceil(hz*0.6))-1)
+		# physics_frame fires before node integration; retire that final step before
+		# inspecting its result without adding another physics step.
+		await process_frame
+		check(normal.velocity.length()<0.0001 and normal.neutral_elapsed<=0.6,"neutral hover settles within six-tenths second at %d Hz" % hz)
+		check(normal.position.distance_to(released)<1.8 and normal.position.is_equal_approx(reduced.position),"coast distance bounded with visual parity at %d Hz" % hz)
+		normal.reset_at(Vector3(-3,8,7))
+		normal.mode = 1
+		normal.steer = Vector2(0,-1)
+		normal.draft_velocity = Vector3(0,4,-4)
+		var combined_bounded := true
+		for i in range(int(ceil(hz*0.4))):
+			await physics_frame
+			combined_bounded = combined_bounded and normal.velocity.is_finite() and normal.velocity.length()<=normal.MAX_TOTAL_SPEED+0.001
+		check(combined_bounded,"powered flight plus draft respects speed cap at %d Hz" % hz)
+		normal.steer = Vector2.ZERO
+		normal.draft_velocity = Vector3(0,1,-1)
+		await frames(int(ceil(hz*0.6)))
+		await process_frame
+		check(normal.velocity.is_equal_approx(normal.draft_velocity),"neutral flight preserves environmental draft at %d Hz" % hz)
+		var body_position: Vector3 = normal.position
+		normal.model.landing_feedback()
+		reduced.model.landing_feedback()
+		normal.model.animate(0.05,false)
+		reduced.model.animate(0.05,false)
+		check(normal.model.pose_root.scale!=Vector3.ONE and reduced.model.pose_root.scale==Vector3.ONE and normal.position==body_position,"landing feedback is visual only at %d Hz" % hz)
+		normal.velocity = Vector3(4,2,0)
+		normal.steer = Vector2.ONE
+		normal.clear_motion()
+		check(normal.velocity==Vector3.ZERO and normal.steer==Vector2.ZERO and normal.bank_angle==0,"transition clears glide and bank at %d Hz" % hz)
+		var prior_yaw: float = normal.yaw
+		normal.look(Vector2(INF,0))
+		check(normal.yaw==prior_yaw,"nonfinite camera gesture rejected at %d Hz" % hz)
+		normal.queue_free()
+		reduced.queue_free()
+		await process_frame
+	Engine.physics_ticks_per_second = 60
 
 func fly_to(destination: Vector3, limit := 800) -> bool:
 	game.neutral_required = false
