@@ -2,6 +2,10 @@
 
 Guide three lost moths to a moonlit window in a small Android exploration prototype.
 
+**On this page:** [Start here](#start-here) · [Guide](#help-and-reference)
+
+## Start here
+
 There is no published Android download here. Open the source project in the Godot version listed below.
 
 An Android exploration prototype about a tiny moth guiding three lost moths to a moonlit bedroom window. Built with **Godot 4.7.2**, GDScript and the Compatibility renderer. All bedroom geometry, moth models and the icon are original procedural or vector art. The approved concept image is an art-direction reference; this prototype uses simple low-poly geometry.
@@ -17,6 +21,11 @@ Install the supplied `Dustwing-prototype-0.2.apk` manually on an Android ARM64 d
 - Tap **II** to pause. Focus loss also pauses; resume explicitly. The pause/completion menu includes Reduced Motion. Restart Bedroom resets the entire puzzle and keeps that preference during this app run.
 
 For host playtesting: **WASD** moves, hold **right mouse** and drag to look, **Space** takes off/lands, **E** activates the context action, **Esc** pauses. The floating stick and action circles also accept left mouse input.
+
+## Help and reference
+
+<details>
+<summary>Usage and troubleshooting</summary>
 
 ## Bedroom Route
 
@@ -69,3 +78,5 @@ See `docs/PROTOTYPE_SPEC.md` for the contract and `docs/VERIFICATION.md` for mea
 This is a first playable prototype, not final art or a store release. No physical Android performance, multitouch comfort, lifecycle, accessibility or broad GPU compatibility is claimed. No phone was accessed by the build or offline verification. Audio, haptics, persistence, controller support and multiple rooms are not implemented. Breadcrumb following is bounded and collision resolved; followers may wait at an obstructed turn, so backtrack to guide them around furniture.
 
 Original project source and art use the MIT license in `LICENSE`. The Godot engine uses the MIT license; its copyright and license notice is retained in `GODOT_LICENSE.txt`. Official engine source: https://github.com/godotengine/godot, pinned build: https://github.com/godotengine/godot-builds/releases/tag/4.7.2-stable. Godot's bundled third-party notices are available at https://godotengine.org/license/. No Mister Mosquito code, assets, branding or levels are included.
+
+</details>
