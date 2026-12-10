@@ -1,5 +1,9 @@
 # Dustwing
 
+Guide three lost moths to a moonlit window in a small Android exploration prototype.
+
+There is no published Android download here. Open the source project in the Godot version listed below.
+
 An Android exploration prototype about a tiny moth guiding three lost moths to a moonlit bedroom window. Built with **Godot 4.7.2**, GDScript and the Compatibility renderer. All bedroom geometry, moth models and the icon are original procedural or vector art. The approved concept image is an art-direction reference; this prototype uses simple low-poly geometry.
 
 ## Play
