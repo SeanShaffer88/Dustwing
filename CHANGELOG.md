@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Keep your save file if this version cannot read it. The game tells you when it cannot save your progress.
+
 ## 0.3.0-prototype
 
 - Add a save file. Settings and rescue progress survive a restart.

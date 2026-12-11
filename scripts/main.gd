@@ -54,8 +54,10 @@ func _ready() -> void:
 	add_child(sound)
 	haptics = Haptics.new()
 	controller = Controller.new()
-	save_store = SaveStore.new()
+	if save_store == null:
+		save_store = SaveStore.new()
 	var data: Dictionary = save_store.load_game()
+	_update_save_notice()
 	if not data.is_empty():
 		sound.set_enabled(data.audio_enabled)
 		controls.sound_on = data.audio_enabled
@@ -380,6 +382,18 @@ func _save_data() -> Dictionary:
 func save_progress() -> void:
 	if save_store != null:
 		save_store.save_game(_save_data())
+		_update_save_notice()
+
+func _update_save_notice() -> void:
+	match save_store.status:
+		SaveStore.State.UNREADABLE:
+			controls.save_notice = "Cannot read your save. Progress is not saved."
+		SaveStore.State.UNSUPPORTED:
+			controls.save_notice = "This save needs a different game version. Progress is not saved."
+		SaveStore.State.WRITE_FAILED:
+			controls.save_notice = "Cannot save your progress. The game will try again."
+		_:
+			controls.save_notice = ""
 
 func _restore_progress(data: Dictionary) -> void:
 	for id in data.rescued:

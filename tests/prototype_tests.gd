@@ -9,6 +9,8 @@ var game: Node3D
 var passed := 0
 var failed := 0
 var route_trace: Array = []
+var test_save_paths: Array[String] = []
+var test_save_id := "%d-%d" % [OS.get_process_id(),Time.get_ticks_usec()]
 
 func _initialize() -> void:
 	# Synthetic engine input drives the owned test window. Keep native keyboard
@@ -56,14 +58,19 @@ func frames(count: int) -> void:
 
 func _run() -> void:
 	root.size = Vector2i(1600,720)
+	# Start through the real scene with an isolated newer save.
+	var future := "[meta]\nschema = 99\n\n[other]\nkeep = true\n"
+	var future_store := SaveStore.new(_save_path("future"))
+	_save_fixture(future_store.path,future)
 	game = Game.new()
+	game.save_store = future_store
 	root.add_child(game)
+	_newer_save_checks(future_store,future.to_utf8_buffer())
+	game.save_store = SaveStore.new(_save_path("route"))
+	game.restart()
 	await frames(5)
 	if game.paused:
 		game.toggle_pause()
-	# A saved game from an earlier run must not change this run.
-	game.save_store.clear()
-	game.restart()
 	if game.reduced_motion:
 		game.toggle_reduced_motion()
 	await frames(4)
@@ -263,6 +270,9 @@ func _run() -> void:
 	game.queue_free()
 	await process_frame
 	await process_frame
+	for path in test_save_paths:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("DUSTWING_TEST_RESULT passed=%d failed=%d" % [passed,failed])
 	quit(0 if failed==0 else 1)
 
@@ -432,14 +442,67 @@ func upgrade_checks() -> void:
 	await frames(2)
 	check(game.session.rescued.size()==3 and game.completion_count==count,"free exploration never repeats rescue completion")
 
+func _save_path(label: String) -> String:
+	var path := "user://dustwing-test-%s-%s.cfg" % [test_save_id,label]
+	test_save_paths.append(path)
+	return path
+
+func _save_fixture(path: String, text: String) -> void:
+	var file := FileAccess.open(path,FileAccess.WRITE)
+	check(file != null,"save fixture opens")
+	if file != null:
+		file.store_string(text)
+		file.close()
+
+func _newer_save_checks(store: SaveStore, original: PackedByteArray) -> void:
+	check(store.status == SaveStore.State.UNSUPPORTED and "different game version" in game.controls.save_notice,
+		"newer save shows a warning on startup")
+	game.toggle_pause()
+	check(game.paused and FileAccess.get_file_as_bytes(store.path) == original,"pausing preserves newer save bytes")
+	game.toggle_sound()
+	check(not game.sound.enabled and FileAccess.get_file_as_bytes(store.path) == original,"changing settings preserves newer save bytes")
+	game.toggle_sound()
+	game.restart()
+	check(FileAccess.get_file_as_bytes(store.path) == original,"restart preserves newer save bytes")
+
+func _save_protection_checks() -> void:
+	var corrupt := "[meta]\nschema = [\n"
+	var corrupt_store := SaveStore.new(_save_path("malformed"))
+	_save_fixture(corrupt_store.path,corrupt)
+	# Suppress only this expected engine parser diagnostic, not the test run.
+	var print_errors := Engine.print_error_messages
+	Engine.print_error_messages = false
+	var unreadable := corrupt_store.load_game()
+	Engine.print_error_messages = print_errors
+	check(unreadable.is_empty() and corrupt_store.status == SaveStore.State.UNREADABLE,"malformed save is not missing")
+	check(not corrupt_store.save_game({}) and FileAccess.get_file_as_bytes(corrupt_store.path) == corrupt.to_utf8_buffer(),
+		"ordinary save preserves malformed save bytes")
+	var backup := _save_path("backup")
+	check(DirAccess.rename_absolute(ProjectSettings.globalize_path(corrupt_store.path),ProjectSettings.globalize_path(backup)) == OK,
+		"test moves unreadable fixture to a backup")
+	check(not corrupt_store.save_game({}) and not FileAccess.file_exists(corrupt_store.path),"blocked session does not start saving after a file move")
+	var new_store := SaveStore.new(corrupt_store.path)
+	check(new_store.save_game({"pollen":[2]}) and new_store.load_game().get("pollen") == [2],
+		"new session can create a save after the original is moved")
+	check(FileAccess.get_file_as_bytes(backup) == corrupt.to_utf8_buffer(),"new save leaves the backup unchanged")
+
+	var invalid := "[meta]\nschema = 1\n\n[progress]\npollen = [{}]\n"
+	var changed_store := SaveStore.new(_save_path("changed"))
+	check(changed_store.load_game().is_empty() and changed_store.status == SaveStore.State.MISSING,"changed fixture is missing at startup")
+	_save_fixture(changed_store.path,invalid)
+	check(not changed_store.save_game({}) and changed_store.status == SaveStore.State.UNREADABLE,
+		"write checks the latest file and rejects invalid current-version fields")
+	check(FileAccess.get_file_as_bytes(changed_store.path) == invalid.to_utf8_buffer(),"ordinary save preserves invalid current-version bytes")
+
 func feature_checks() -> void:
 	# flight_checks stops both physics processes. Restart them here.
 	game.set_physics_process(true)
 	game.player.set_physics_process(true)
 	game.neutral_required = false
 	# Persistence: a full round trip through a test file.
-	var store = SaveStore.new("user://dustwing_test.cfg")
-	check(store.load_game().is_empty(),"missing save file loads as empty")
+	var route_store = game.save_store
+	var store := SaveStore.new(_save_path("valid"))
+	check(store.load_game().is_empty() and store.status == SaveStore.State.MISSING,"missing save file starts a writable session")
 	var saved := {
 		"reduced_motion": true, "audio_enabled": false, "haptics_enabled": false,
 		"rescued": ["Lumen"], "recruited": ["Wisp"], "encounters": ["Lumen"],
@@ -449,12 +512,14 @@ func feature_checks() -> void:
 	check(store.save_game(saved),"save writes to disk")
 	var loaded := store.load_game()
 	check(loaded.rescued == ["Lumen"] and loaded.pollen == [3, 14] and loaded.spool_open and loaded.tie_released and not loaded.audio_enabled,"save round trip keeps settings and progress")
-	var bad_path := ProjectSettings.globalize_path("user://dustwing_bad.cfg")
-	var bad_file := FileAccess.open(bad_path, FileAccess.WRITE)
-	bad_file.store_string("this is not a config file [[[")
-	bad_file.close()
-	check(SaveStore.new("user://dustwing_bad.cfg").load_game().is_empty(),"corrupt save loads as empty")
-	DirAccess.remove_absolute(bad_path)
+	var config := ConfigFile.new()
+	check(config.load(store.path) == OK,"compatible fixture can be inspected")
+	config.set_value("unrelated","keep","my extra value")
+	check(config.save(store.path) == OK,"compatible fixture receives an extra field")
+	saved.haptics_enabled = true
+	check(store.save_game(saved) and store.load_game().get("haptics_enabled"),"compatible save can be updated")
+	check(config.load(store.path) == OK and config.get_value("unrelated","keep","") == "my extra value","compatible save keeps extra fields")
+	_save_protection_checks()
 	# Restore applies the loaded state to the live session and room.
 	game.session.reset()
 	game._restore_progress(loaded)
@@ -465,8 +530,7 @@ func feature_checks() -> void:
 	game.save_store = store
 	game.save_progress()
 	check(store.load_game().rescued == ["Lumen"],"game saves its live state through the store")
-	store.clear()
-	game.save_store = SaveStore.new()
+	game.save_store = route_store
 	game.restart()
 	await frames(4)
 	game.neutral_required = false
