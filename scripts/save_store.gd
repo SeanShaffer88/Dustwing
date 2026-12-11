@@ -1,19 +1,28 @@
 extends RefCounted
 ## Disk persistence for settings and rescue progress. One file, one schema.
-## A bad or future file loads as empty. The game then starts fresh.
-## The store never throws. Callers always get a plain Dictionary.
+## An unreadable or unsupported file is left alone. Play can continue without saving.
+
+enum State { MISSING, READY, UNREADABLE, UNSUPPORTED, WRITE_FAILED }
 
 const DEFAULT_PATH := "user://dustwing.cfg"
 const SCHEMA := 1
 const PHASES: Array[String] = ["Rescue", "Completion", "FreeExplore"]
 
 var path := DEFAULT_PATH
+var status := State.MISSING
 
 func _init(store_path := DEFAULT_PATH) -> void:
 	path = store_path
 
 func save_game(data: Dictionary) -> bool:
+	# Do not let this session replace a save it could not load.
+	if status == State.UNREADABLE or status == State.UNSUPPORTED:
+		return false
 	var file := ConfigFile.new()
+	# Also check at write time: another file may have appeared since startup.
+	status = _inspect_file(file)
+	if status != State.MISSING and status != State.READY:
+		return false
 	file.set_value("meta", "schema", SCHEMA)
 	file.set_value("settings", "reduced_motion", bool(data.get("reduced_motion", false)))
 	file.set_value("settings", "audio_enabled", bool(data.get("audio_enabled", true)))
@@ -29,13 +38,14 @@ func save_game(data: Dictionary) -> bool:
 	file.set_value("progress", "finished", bool(data.get("finished", false)))
 	var phase := str(data.get("phase", "Rescue"))
 	file.set_value("progress", "phase", phase if phase in PHASES else "Rescue")
-	return file.save(path) == OK
+	var saved := file.save(path) == OK
+	status = State.READY if saved else State.WRITE_FAILED
+	return saved
 
 func load_game() -> Dictionary:
 	var file := ConfigFile.new()
-	if file.load(path) != OK:
-		return {}
-	if int(file.get_value("meta", "schema", 0)) != SCHEMA:
+	status = _inspect_file(file)
+	if status != State.READY:
 		return {}
 	return {
 		"reduced_motion": bool(file.get_value("settings", "reduced_motion", false)),
@@ -53,10 +63,35 @@ func load_game() -> Dictionary:
 		"phase": str(file.get_value("progress", "phase", "Rescue")),
 	}
 
-func clear() -> bool:
-	if not FileAccess.file_exists(path):
-		return true
-	return DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) == OK
+func _inspect_file(file: ConfigFile) -> State:
+	var error := file.load(path)
+	if error == ERR_FILE_NOT_FOUND:
+		return State.MISSING
+	if error != OK:
+		return State.UNREADABLE
+	var schema: Variant = file.get_value("meta", "schema", 0)
+	if not schema is int or schema <= 0:
+		return State.UNREADABLE
+	if schema != SCHEMA:
+		return State.UNSUPPORTED
+	for key: String in ["reduced_motion", "audio_enabled", "haptics_enabled"]:
+		if not file.get_value("settings", key, false) is bool:
+			return State.UNREADABLE
+	for key: String in ["spool_open", "pencil_open", "tie_released", "fan_redirected", "finished"]:
+		if not file.get_value("progress", key, false) is bool:
+			return State.UNREADABLE
+	for key: String in ["rescued", "recruited", "encounters", "pollen"]:
+		var values: Variant = file.get_value("progress", key, [])
+		if not values is Array:
+			return State.UNREADABLE
+		var item_type := TYPE_INT if key == "pollen" else TYPE_STRING
+		for value: Variant in values:
+			if typeof(value) != item_type:
+				return State.UNREADABLE
+	var phase: Variant = file.get_value("progress", "phase", "Rescue")
+	if not phase is String or not phase in PHASES:
+		return State.UNREADABLE
+	return State.READY
 
 func _string_list(value: Variant) -> Array[String]:
 	var out: Array[String] = []

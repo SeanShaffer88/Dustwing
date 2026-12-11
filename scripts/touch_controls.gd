@@ -21,6 +21,7 @@ var context_text := ""
 var objective := "Find The Lost Moths"
 var detail := "0 / 3 Safe  ·  Pollen 0 / 12"
 var hint := "Left Thumb: Move    Right Thumb: Look"
+var save_notice := ""
 var paused := false
 var won := false
 var warning := 0.0
@@ -251,6 +252,9 @@ func _draw() -> void:
 		_centered(haptics_center+Vector2(0,7),"Haptics: "+("On" if haptics_on else "Off"),21)
 		_button(pause_center,"II",34)
 		_centered(Vector2(get_viewport_rect().size.x/2.0,safe.end.y-18),"Godot Engine · godotengine.org/license",18,Color("9cb5c6"))
+
+	if not save_notice.is_empty():
+		_centered(Vector2(safe.get_center().x, safe.position.y+34),save_notice,20,Color("ffd68d"))
 
 func _panel() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()

@@ -75,7 +75,7 @@ The host's `godot.cmd` or console wrapper may not work; use the actual editor ex
 - `bedroom.gd`: procedural rooms (bedroom and nursery), collision, world queries, moving light and fan.
 - `main.gd`: session composition, contextual validation, breadcrumb followers and pause/replay.
 - `moth_visual.gd`: original animated moth geometry, separated from movement.
-- `save_store.gd`: one versioned save file for settings and progress; a bad file loads as empty.
+- `save_store.gd`: one save file for settings and progress. The game keeps saves it cannot read and shows a warning instead of replacing them.
 - `sound_bank.gd`: procedural event sounds and the ambient loop; no audio files.
 - `haptics.gd`: vibration hooks for phone and controller, behind one enabled flag.
 - `controller.gd`: game controller sticks, D-pad and buttons, with a test override.
