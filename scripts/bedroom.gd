@@ -35,7 +35,8 @@ var draft_motes: Array[Node3D] = []
 var perch_points: Dictionary = {
 	"Lampshade":Vector3(-7,6.2,5.6),
 	"Picture Frame":Vector3(8.6,5.3,3),
-	"Curtain Ledge":Vector3(3.9,4.1,-9.1)
+	"Curtain Ledge":Vector3(3.9,4.1,-9.1),
+	"Nursery Perch":Vector3(16.6,4.2,1.5)
 }
 const PENCIL_ANCHOR := Vector3(-2.3,3.3,6.15)
 const TIE_ANCHOR := Vector3(3.5,4.4,-8.75)
@@ -48,6 +49,7 @@ const PENCIL_ANGLE := 0.2397
 func _ready() -> void:
 	_build_lighting()
 	_build_room()
+	_build_nursery()
 	_build_furniture()
 	_build_exploration()
 	_build_objectives()
@@ -154,7 +156,10 @@ func _build_room() -> void:
 	for z in [-7,-2,3,8]:
 		box("FloorboardEnd",Vector3(0,0.008,z),Vector3(18,0.008,0.015),"3e302b",false)
 	box("LeftWall",Vector3(-9.1,5,0),Vector3(0.2,10,20),"424958")
-	box("RightWall",Vector3(9.1,5,0),Vector3(0.2,10,20),"424958")
+	# The right wall has one doorway. It leads to the nursery.
+	box("RightWallSouth",Vector3(9.1,5,-4.75),Vector3(0.2,10,10.5),"424958")
+	box("RightWallNorth",Vector3(9.1,5,6.25),Vector3(0.2,10,7.5),"424958")
+	box("DoorLintel",Vector3(9.1,7.75,1.5),Vector3(0.2,4.5,2.0),"424958")
 	box("BackWall",Vector3(0,5,10),Vector3(18,10,0.3),"4b4651")
 	box("WindowWallLeft",Vector3(-6.1,5,-10),Vector3(5.8,10,0.3),"424958")
 	box("WindowWallRight",Vector3(6.1,5,-10),Vector3(5.8,10,0.3),"424958")
@@ -188,6 +193,48 @@ func _build_room() -> void:
 		for row in range(3):
 			box("CityWindow",Vector3(0,0.1+row*0.25,0.04),Vector3(0.08,0.08,0.01),"bca270",false,tower)
 	label_at("MOONLIT HAVEN",Vector3(0,4.6,-8.6),Color("bce7ef"),0.009)
+
+func _build_nursery() -> void:
+	# A second, smaller room past the bedroom doorway. It is a quiet
+	# place to scout. It holds no rescue and no pollen.
+	box("NurseryFloor",Vector3(13.2,-0.15,1.5),Vector3(8.4,0.3,9.0),"5a4436")
+	box("NurseryCeiling",Vector3(13.2,10.05,1.5),Vector3(8.4,0.1,9.0),"343a4a")
+	box("NurseryRightWall",Vector3(17.5,5,1.5),Vector3(0.2,10,9.0),"4b4651")
+	box("NurseryBackWall",Vector3(13.2,5,-3.1),Vector3(8.6,10,0.2),"424958")
+	box("NurseryFrontWall",Vector3(13.2,5,6.1),Vector3(8.6,10,0.2),"424958")
+	box("NurseryRug",Vector3(13.2,0.02,1.5),Vector3(4.2,0.04,3.4),"746052",false)
+	# A crib stands against the back wall. Its rails are simple boxes.
+	for x in [11.6,14.4]:
+		box("CribEnd",Vector3(x,0.85,-1.6),Vector3(0.14,1.7,2.2),"765139")
+	for i in range(6):
+		box("CribRail",Vector3(11.7+i*0.5,0.95,-0.55),Vector3(0.07,1.5,0.07),"9b7250")
+	box("CribMattress",Vector3(13,0.45,-1.6),Vector3(2.9,0.25,2.1),"9b9e9d")
+	box("CribBlanket",Vector3(13,0.62,-1.9),Vector3(2.9,0.1,1.4),"415f79",false)
+	# A rocking chair faces the small round window.
+	box("ChairSeat",Vector3(15.6,0.75,4.2),Vector3(1.5,0.14,1.4),"674635")
+	box("ChairBack",Vector3(15.6,1.7,4.85),Vector3(1.5,1.9,0.14),"674635")
+	for x in [15.0,16.2]:
+		for z in [3.7,4.7]:
+			box("ChairLeg",Vector3(x,0.35,z),Vector3(0.12,0.7,0.12),"4f3d39")
+	box("NurseryWindow",Vector3(17.38,5.4,1.5),Vector3(0.06,2.2,2.2),"243f64",false)
+	var moon := MeshInstance3D.new()
+	var disc := SphereMesh.new()
+	disc.radius = 0.4
+	disc.height = 0.8
+	moon.mesh = disc
+	moon.material_override = mat("e6edce",true)
+	moon.position = Vector3(17.3,5.9,1.2)
+	add_child(moon)
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(13.2,4.5,1.5)
+	lamp.light_color = Color("ffd9a0")
+	lamp.light_energy = 1.2
+	lamp.omni_range = 7
+	add_child(lamp)
+	label_at("THE NURSERY",Vector3(13.2,3.4,1.5),Color("dbcba0"),0.006)
+
+func room_name_at(point: Vector3) -> String:
+	return "Nursery" if point.x > 9.2 else "Bedroom"
 
 func _build_furniture() -> void:
 	box("BedsideTable",Vector3(-5,1.45,4),Vector3(6,2.9,6),"765139")
@@ -418,16 +465,11 @@ func activate_interaction(kind: String, point: Vector3) -> bool:
 		"pencil":
 			if not _pencil_clear():
 				return false
-			pencil.position = PENCIL_END
-			pencil.rotation.z = -PENCIL_ANGLE
-			pencil_open = true
+			apply_pencil_open()
 		"tie":
 			if not _tie_clear():
 				return false
-			tie_released = true
-			curtain_panel.position.x += 0.7
-			curtain_camera_panel.position.x += 0.7
-			pollen[14].visible = true
+			apply_tie_released()
 		"fan":
 			fan_redirected = not fan_redirected
 			draft_blend_start = draft_direction
@@ -436,6 +478,28 @@ func activate_interaction(kind: String, point: Vector3) -> bool:
 		_:
 			return false
 	return true
+
+## State application without occupancy checks. Activation uses these
+## after its checks. Save restore uses them on a fresh room.
+func apply_pencil_open() -> void:
+	pencil.position = PENCIL_END
+	pencil.rotation.z = -PENCIL_ANGLE
+	pencil_open = true
+
+func apply_tie_released() -> void:
+	if tie_released:
+		return
+	tie_released = true
+	curtain_panel.position.x += 0.7
+	curtain_camera_panel.position.x += 0.7
+	pollen[14].visible = true
+
+func apply_fan_redirected(redirected: bool) -> void:
+	fan_redirected = redirected
+	draft_target = Vector3(0,0.65,-0.76).normalized() if redirected else Vector3.UP
+	draft_direction = draft_target
+	draft_blend_start = draft_target
+	draft_blend_elapsed = DRAFT_BLEND_DURATION
 
 func clear_line(from: Vector3,to: Vector3) -> bool:
 	var query := PhysicsRayQueryParameters3D.create(from,to,1)

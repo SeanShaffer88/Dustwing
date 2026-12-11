@@ -12,15 +12,20 @@ An Android exploration prototype about a tiny moth guiding three lost moths to a
 
 ## Play
 
-Install the supplied `Dustwing-prototype-0.2.apk` manually on an Android ARM64 device. This debug-signed prototype uses package `com.seanshaffer.dustwing`, version `0.2.0-prototype` (code 2). It does not contain ads, accounts, analytics or network features. The build does not request Internet or storage permissions. Installation and physical-device testing are separate from the offline checks performed here.
+Install the supplied `Dustwing-prototype-0.2.apk` manually on an Android ARM64 device. This debug-signed prototype uses package `com.seanshaffer.dustwing`, version `0.2.0-prototype` (code 2). The APK predates the 0.3 features below. Those features are in the source tree. The game does not contain ads, accounts, analytics or network features. The build does not request Internet or storage permissions. Installation and physical-device testing are separate from the offline checks performed here.
 
 - Touch anywhere in the lower-left play area to create a **floating joystick**. Drag to move; release to stop walking or coast briefly before hovering in flight.
 - Swipe the right side to rotate the camera. While flying, forward movement follows the camera's yaw and pitch: look up to climb, down to descend. Sideways movement stays level.
 - Tap **Takeoff** while perched. **Land** appears when a valid surface is close below.
 - **Guide**, **Push**, **Roll Pencil**, **Release Tie**, **Redirect Fan**, **Listen** and **Collect** appear when the corresponding target is reachable. Actions are revalidated when pressed.
-- Tap **II** to pause. Focus loss also pauses; resume explicitly. The pause/completion menu includes Reduced Motion. Restart Bedroom resets the entire puzzle and keeps that preference during this app run.
+- Tap **II** to pause. Focus loss also pauses; resume explicitly. The pause/completion menu includes Reduced Motion, Sound and Haptics toggles. Restart Bedroom resets the entire puzzle.
+- The game saves settings and rescue progress to the app private folder. Close the game and open it again. The same rescues, pollen, props and settings return. Restart Bedroom clears the saved progress and saves the fresh start.
+- Sound is made in code. No audio files ship with the game. Short tones mark takeoff, landing, guidance, pollen, rescues and danger. A soft loop plays in the background. Haptics use the phone vibration motor on the same events. Both have menu toggles.
+- A doorway in the right bedroom wall leads to a second room, the **Nursery**. It is a quiet room with a crib, a chair and its own perch. It holds no rescue and no pollen.
 
 For host playtesting: **WASD** moves, hold **right mouse** and drag to look, **Space** takes off/lands, **E** activates the context action, **Esc** pauses. The floating stick and action circles also accept left mouse input.
+
+A game controller also works. The left stick or D-pad moves. The right stick looks. **A** takes off or lands. **X** or **B** activates the context action. **Start** pauses and resumes.
 
 ## Help and reference
 
@@ -67,15 +72,19 @@ The host's `godot.cmd` or console wrapper may not work; use the actual editor ex
 - `game_session.gd`: unique rescue, recruitment, puzzle and pollen state; no I/O.
 - `touch_controls.gd`: finger ownership, camera gestures and touch HUD.
 - `moth_controller.gd`: character collision, flight/perch transitions and camera collision.
-- `bedroom.gd`: procedural room, collision, world queries, moving light and fan.
+- `bedroom.gd`: procedural rooms (bedroom and nursery), collision, world queries, moving light and fan.
 - `main.gd`: session composition, contextual validation, breadcrumb followers and pause/replay.
 - `moth_visual.gd`: original animated moth geometry, separated from movement.
+- `save_store.gd`: one versioned save file for settings and progress; a bad file loads as empty.
+- `sound_bank.gd`: procedural event sounds and the ambient loop; no audio files.
+- `haptics.gd`: vibration hooks for phone and controller, behind one enabled flag.
+- `controller.gd`: game controller sticks, D-pad and buttons, with a test override.
 
 See `docs/PROTOTYPE_SPEC.md` for the contract and `docs/VERIFICATION.md` for measured checks and limits.
 
 ## Prototype Limits And Licenses
 
-This is a first playable prototype, not final art or a store release. No physical Android performance, multitouch comfort, lifecycle, accessibility or broad GPU compatibility is claimed. No phone was accessed by the build or offline verification. Audio, haptics, persistence, controller support and multiple rooms are not implemented. Breadcrumb following is bounded and collision resolved; followers may wait at an obstructed turn, so backtrack to guide them around furniture.
+This is a first playable prototype, not final art or a store release. No physical Android performance, multitouch comfort, lifecycle, accessibility or broad GPU compatibility is claimed. No phone was accessed by the build or offline verification. Sound feel, vibration feel and controller feel on a real device are not yet qualified. The nursery is a quiet scouting room; it adds no rescue, pollen or story content. Breadcrumb following is bounded and collision resolved; followers may wait at an obstructed turn, so backtrack to guide them around furniture.
 
 Original project source and art use the MIT license in `LICENSE`. The Godot engine uses the MIT license; its copyright and license notice is retained in `GODOT_LICENSE.txt`. Official engine source: https://github.com/godotengine/godot, pinned build: https://github.com/godotengine/godot-builds/releases/tag/4.7.2-stable. Godot's bundled third-party notices are available at https://godotengine.org/license/. No Mister Mosquito code, assets, branding or levels are included.
 

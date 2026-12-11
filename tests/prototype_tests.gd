@@ -3,6 +3,8 @@ extends SceneTree
 const Game = preload("res://scripts/main.gd")
 const Session = preload("res://scripts/game_session.gd")
 const Bedroom = preload("res://scripts/bedroom.gd")
+const SaveStore = preload("res://scripts/save_store.gd")
+const Controller = preload("res://scripts/controller.gd")
 var game: Node3D
 var passed := 0
 var failed := 0
@@ -59,6 +61,12 @@ func _run() -> void:
 	await frames(5)
 	if game.paused:
 		game.toggle_pause()
+	# A saved game from an earlier run must not change this run.
+	game.save_store.clear()
+	game.restart()
+	if game.reduced_motion:
+		game.toggle_reduced_motion()
+	await frames(4)
 	var state := Session.new()
 	check(not state.recruit("Wisp"),"closed route rejects Wisp recruitment")
 	check(not state.recruit("Unknown"),"unknown rescue ID rejected")
@@ -250,6 +258,7 @@ func _run() -> void:
 		touch(10,Vector2(170,580),false)
 	Engine.physics_ticks_per_second = 60
 	await flight_checks()
+	await feature_checks()
 	game.controls.clear_input()
 	game.queue_free()
 	await process_frame
@@ -422,6 +431,96 @@ func upgrade_checks() -> void:
 	game.toggle_pause()
 	await frames(2)
 	check(game.session.rescued.size()==3 and game.completion_count==count,"free exploration never repeats rescue completion")
+
+func feature_checks() -> void:
+	# flight_checks stops both physics processes. Restart them here.
+	game.set_physics_process(true)
+	game.player.set_physics_process(true)
+	game.neutral_required = false
+	# Persistence: a full round trip through a test file.
+	var store = SaveStore.new("user://dustwing_test.cfg")
+	check(store.load_game().is_empty(),"missing save file loads as empty")
+	var saved := {
+		"reduced_motion": true, "audio_enabled": false, "haptics_enabled": false,
+		"rescued": ["Lumen"], "recruited": ["Wisp"], "encounters": ["Lumen"],
+		"pollen": [3, 14], "spool_open": true, "pencil_open": true,
+		"tie_released": true, "fan_redirected": true, "finished": false, "phase": "Rescue",
+	}
+	check(store.save_game(saved),"save writes to disk")
+	var loaded := store.load_game()
+	check(loaded.rescued == ["Lumen"] and loaded.pollen == [3, 14] and loaded.spool_open and loaded.tie_released and not loaded.audio_enabled,"save round trip keeps settings and progress")
+	var bad_path := ProjectSettings.globalize_path("user://dustwing_bad.cfg")
+	var bad_file := FileAccess.open(bad_path, FileAccess.WRITE)
+	bad_file.store_string("this is not a config file [[[")
+	bad_file.close()
+	check(SaveStore.new("user://dustwing_bad.cfg").load_game().is_empty(),"corrupt save loads as empty")
+	DirAccess.remove_absolute(bad_path)
+	# Restore applies the loaded state to the live session and room.
+	game.session.reset()
+	game._restore_progress(loaded)
+	check(game.session.rescued.has("Lumen") and game.session.recruited.has("Wisp") and game.session.pollen.has(3),"restore fills session state")
+	check(game.bedroom.spool_open and game.bedroom.pencil_open and game.bedroom.tie_released and game.bedroom.fan_redirected,"restore applies room prop state")
+	check(not game.bedroom.pollen[3].visible and not game.bedroom.pollen[14].visible,"restore hides all collected pollen, including the curtain mote")
+	check(game.bedroom.moths.Lumen.position.distance_to(Bedroom.SAFE_ZONE) < 1.0,"restored rescued moth waits in the haven")
+	game.save_store = store
+	game.save_progress()
+	check(store.load_game().rescued == ["Lumen"],"game saves its live state through the store")
+	store.clear()
+	game.save_store = SaveStore.new()
+	game.restart()
+	await frames(4)
+	game.neutral_required = false
+	# Audio: every stream is generated, and the bank gates playback.
+	var bank = game.sound
+	var streams_ok := true
+	for sound_name in ["click","takeoff","land","guide","collect","listen","prop","push","warning","checkpoint","rescue","complete","ambient"]:
+		streams_ok = streams_ok and bank.streams.has(sound_name) and bank.streams[sound_name].data.size() > 1000
+	check(streams_ok,"sound bank generates every event stream")
+	check(bank.play("collect"),"enabled bank plays an event")
+	bank.set_enabled(false)
+	check(not bank.play("collect") and not bank.ambient_player.playing,"disabled bank is silent")
+	bank.set_enabled(true)
+	check(bank.ambient_player.playing,"re-enabled bank restarts the ambient loop")
+	# Haptics: the enabled flag gates every hook.
+	var hooks = game.haptics
+	hooks.enabled = false
+	check(not hooks.tap() and not hooks.success() and not hooks.warning(),"disabled haptics fire no hook")
+	hooks.enabled = true
+	check(hooks.tap() and hooks.success() and hooks.land(),"enabled haptics fire hooks without a device")
+	# Controller: deadzone math is pure and stable.
+	check(Controller.apply_deadzone(Vector2(0.1,0)) == Vector2.ZERO,"controller deadzone swallows small drift")
+	check(Controller.apply_deadzone(Vector2(1,0)).is_equal_approx(Vector2.RIGHT),"controller deadzone passes full deflection")
+	# Controller: the override drives steering. Buttons use the same
+	# entry point as real joypad button events.
+	game.player.reset_at(Bedroom.START)
+	game.player.mode = 0
+	game.controller.set_override(Vector2(0,-1), Vector2.ZERO, {})
+	await frames(4)
+	check(game.player.steer.y < -0.9,"controller stick steers the moth")
+	game.controller.clear_override()
+	game.press_controller_button("primary")
+	check(game.player.mode == 1,"controller A button takes off")
+	game.press_controller_button("pause")
+	check(game.paused,"controller Start button pauses")
+	game.press_controller_button("pause")
+	await frames(2)
+	check(not game.paused,"controller Start button resumes")
+	game.player.reset_at(Bedroom.START)
+	# Multiple rooms: the nursery is a real second room with a doorway.
+	check(game.bedroom.room_name_at(Vector3(13,3,1.5)) == "Nursery" and game.bedroom.room_name_at(Bedroom.START) == "Bedroom","room query names both rooms")
+	check(game.bedroom.clear_line(Vector3(8.0,3.0,1.5),Vector3(10.5,3.0,1.5)),"doorway between rooms is open")
+	check(not game.bedroom.clear_line(Vector3(13.0,3.0,1.5),Vector3(19.0,3.0,1.5)),"nursery outer wall is solid")
+	check(game.bedroom.perch_points.has("Nursery Perch"),"nursery has its own perch")
+	game.player.reset_at(Vector3(16.6,4.74,1.5))
+	game.player.mode = 1
+	await frames(10)
+	check(game.player.can_land(),"nursery perch exposes valid landing support")
+	game.player.takeoff_or_land()
+	await frames(35)
+	check(game.player.mode == 0 and game.bedroom.perch_name_at(game.player.position) == "Nursery Perch","physically landed on the nursery perch")
+	game.message_time = 0
+	game._update_hud()
+	check(game.controls.hint.begins_with("The Nursery"),"HUD names the nursery while inside it")
 
 func capture(filename: String) -> void:
 	if DisplayServer.get_name() == "headless":

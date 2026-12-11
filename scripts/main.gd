@@ -4,7 +4,17 @@ const Session = preload("res://scripts/game_session.gd")
 const Bedroom = preload("res://scripts/bedroom.gd")
 const Moth = preload("res://scripts/moth_controller.gd")
 const Controls = preload("res://scripts/touch_controls.gd")
+const SaveStore = preload("res://scripts/save_store.gd")
+const SoundBank = preload("res://scripts/sound_bank.gd")
+const Haptics = preload("res://scripts/haptics.gd")
+const Controller = preload("res://scripts/controller.gd")
 var session := Session.new()
+var save_store
+var sound
+var haptics
+var controller
+var joy_move := Vector2.ZERO
+var exposure_warned := false
 var bedroom: Node3D
 var player: CharacterBody3D
 var controls: Control
@@ -36,8 +46,24 @@ func _ready() -> void:
 	controls.restart_pressed.connect(restart)
 	controls.keep_exploring_pressed.connect(keep_exploring)
 	controls.reduced_motion_pressed.connect(toggle_reduced_motion)
+	controls.sound_pressed.connect(toggle_sound)
+	controls.haptics_pressed.connect(toggle_haptics)
 	controls.look_changed.connect(_look)
 	get_tree().root.focus_exited.connect(_focus_lost)
+	sound = SoundBank.new()
+	add_child(sound)
+	haptics = Haptics.new()
+	controller = Controller.new()
+	save_store = SaveStore.new()
+	var data: Dictionary = save_store.load_game()
+	if not data.is_empty():
+		sound.set_enabled(data.audio_enabled)
+		controls.sound_on = data.audio_enabled
+		haptics.enabled = data.haptics_enabled
+		controls.haptics_on = data.haptics_enabled
+		if data.reduced_motion:
+			_apply_reduced_motion(true)
+		_restore_progress(data)
 	_update_hud()
 
 func _focus_lost() -> void:
@@ -48,6 +74,9 @@ func toggle_pause() -> void:
 	if session.phase == "Completion":
 		return
 	paused = not paused
+	sound.play("click")
+	if paused:
+		save_progress()
 	controls.paused = paused
 	controls.clear_input()
 	player.clear_motion()
@@ -65,15 +94,47 @@ func _look(delta: Vector2) -> void:
 func _keyboard_axis() -> Vector2:
 	return Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 
+func _poll_controller(delta: float) -> void:
+	joy_move = Vector2.ZERO
+	if paused or session.phase == "Completion":
+		return
+	joy_move = controller.move_axis()
+	var joy_look: Vector2 = controller.look_axis()
+	if not joy_look.is_zero_approx():
+		player.look(joy_look*480.0*delta)
+
+func _input(event: InputEvent) -> void:
+	# Buttons use events, not polling. Pause stops physics polling,
+	# but events still arrive, so Start can resume the game.
+	if event is InputEventJoypadButton and event.pressed:
+		match event.button_index:
+			JOY_BUTTON_A:
+				press_controller_button("primary")
+			JOY_BUTTON_X, JOY_BUTTON_B:
+				press_controller_button("context")
+			JOY_BUTTON_START:
+				press_controller_button("pause")
+
+func press_controller_button(button: String) -> void:
+	match button:
+		"primary":
+			_primary()
+		"context":
+			_context()
+		"pause":
+			toggle_pause()
+
 func _physics_process(delta: float) -> void:
+	_poll_controller(delta)
 	if paused or session.phase == "Completion":
 		return
 	var keyboard := _keyboard_axis()
 	if neutral_required:
-		if not Input.is_physical_key_pressed(KEY_W) and not Input.is_physical_key_pressed(KEY_A) and not Input.is_physical_key_pressed(KEY_S) and not Input.is_physical_key_pressed(KEY_D) and not Input.is_physical_key_pressed(KEY_SPACE) and not Input.is_physical_key_pressed(KEY_E):
+		if not Input.is_physical_key_pressed(KEY_W) and not Input.is_physical_key_pressed(KEY_A) and not Input.is_physical_key_pressed(KEY_S) and not Input.is_physical_key_pressed(KEY_D) and not Input.is_physical_key_pressed(KEY_SPACE) and not Input.is_physical_key_pressed(KEY_E) and controller.is_neutral():
 			neutral_required = false
 		keyboard = Vector2.ZERO
-	player.steer = (controls.move+keyboard).limit_length(1.0)
+		joy_move = Vector2.ZERO
+	player.steer = (controls.move+keyboard+joy_move).limit_length(1.0)
 	player.draft_velocity = bedroom.draft_velocity_at(player.position) if player.mode == Moth.Mode.FLYING else Vector3.ZERO
 	bedroom.advance(delta)
 	_update_followers(delta)
@@ -81,9 +142,15 @@ func _physics_process(delta: float) -> void:
 		exposure += delta
 	else:
 		exposure = maxf(0,exposure-delta*1.5)
+	if exposure > 1.2 and not exposure_warned:
+		exposure_warned = true
+		sound.play("warning")
+		haptics.warning()
+	if exposure == 0:
+		exposure_warned = false
 	if exposure >= 2.5:
 		_checkpoint_return()
-	if player.position.y < -0.5 or absf(player.position.x) > 11 or absf(player.position.z) > 12:
+	if player.position.y < -0.5 or absf(player.position.x) > 18.5 or absf(player.position.z) > 12:
 		_checkpoint_return()
 	message_time = maxf(0,message_time-delta)
 	_update_hud()
@@ -91,7 +158,9 @@ func _physics_process(delta: float) -> void:
 func _checkpoint_return() -> void:
 	player.reset_at(last_safe)
 	controls.clear_input()
+	sound.play("checkpoint")
 	exposure = 0
+	exposure_warned = false
 	neutral_required = true
 	_show_message("Back In Cover. Rescued Moths Are Still Safe.",5)
 	# Followers stay where they are; no teleport bypasses a closed route.
@@ -101,7 +170,12 @@ func _primary() -> void:
 		return
 	if player.takeoff_or_land():
 		_show_message("Look Up And Steer Forward To Climb. Release To Hover." if player.mode == Moth.Mode.FLYING else "Perched. Scout A Route Before Taking Off.",4)
-		if player.mode == Moth.Mode.PERCHED:
+		if player.mode == Moth.Mode.FLYING:
+			sound.play("takeoff")
+			haptics.tap()
+		else:
+			sound.play("land")
+			haptics.land()
 			last_safe = player.position
 
 func context_target() -> Dictionary:
@@ -155,25 +229,39 @@ func _context() -> void:
 			if bedroom.activate_interaction(target.kind,player.position):
 				var text: String = {"pencil":"The Pencil Makes A Bridge To The Bed.","tie":"The Curtain Opens A Quiet Pollen Pocket.","fan":"The Fan Now Blows Toward The Window." if bedroom.fan_redirected else "The Fan Lifts You Toward The Shelf."}[target.kind]
 				_show_message(text,5)
+				sound.play("prop")
+				haptics.tap()
+				save_progress()
 			else:
 				_show_message("Give The Object Some Room, Then Try Again.",4)
 		"push":
 			if bedroom.open_spool():
 				session.spool_open = true
 				_show_message("The Route Is Open. Guide Wisp Out Of The Nook.",5)
+				sound.play("push")
+				haptics.success()
+				save_progress()
 		"guide":
 			if session.recruit(target.id):
 				# The first point is the recruitment contact, outside any blocking nook.
 				follower_paths[target.id] = [player.position]
 				_show_message(target.id+" Is Following. Lead Them To The Moonlit Window.",5)
+				sound.play("guide")
+				haptics.tap()
+				save_progress()
 		"collect":
 			if session.collect(target.id):
 				bedroom.pollen[target.id].visible = false
 				_show_message("Moonlit Pollen Gathered",2)
+				sound.play("collect")
+				haptics.tap()
+				save_progress()
 		"listen":
 			if session.listen(target.id):
 				var line: String = {"Lumen":"Lumen: The Lampshade Looks Like A Tiny Mountain.","Thimble":"Thimble: I Found A Quiet Perch Above The Picture.","Wisp":"Wisp: Thank You. I Can See The Moon Again."}[target.id]
 				_show_message(line,6)
+				sound.play("listen")
+				save_progress()
 	_update_hud()
 
 func _update_followers(delta: float) -> void:
@@ -210,6 +298,9 @@ func _update_followers(delta: float) -> void:
 			if moth.position.distance_to(Bedroom.SAFE_ZONE) < 1.35:
 				if session.arrive(id):
 					_show_message(id+" Reached The Haven",4)
+					sound.play("rescue")
+					haptics.success()
+					save_progress()
 		elif safe:
 			moth.velocity = Vector3.ZERO
 		if session.phase == "Completion" and not controls.won:
@@ -218,6 +309,9 @@ func _update_followers(delta: float) -> void:
 
 func _finish() -> void:
 	completion_count += 1
+	sound.play("complete")
+	haptics.success()
+	save_progress()
 	controls.won = true
 	controls.clear_input()
 	player.clear_motion()
@@ -234,10 +328,16 @@ func keep_exploring() -> void:
 	player.set_physics_process(true)
 	neutral_required = true
 	_show_message("Everyone Is Safe. Explore Perches And Gather The Remaining Pollen.",7)
+	save_progress()
 	_update_hud()
 
 func toggle_reduced_motion() -> void:
-	reduced_motion = not reduced_motion
+	_apply_reduced_motion(not reduced_motion)
+	sound.play("click")
+	save_progress()
+
+func _apply_reduced_motion(value: bool) -> void:
+	reduced_motion = value
 	controls.reduced_motion = reduced_motion
 	controls.clear_input()
 	player.set_reduced_motion(reduced_motion)
@@ -245,6 +345,72 @@ func toggle_reduced_motion() -> void:
 	for moth in bedroom.moths.values():
 		moth.get_child(1).set_reduced_motion(reduced_motion)
 	controls.queue_redraw()
+
+func toggle_sound() -> void:
+	sound.set_enabled(not sound.enabled)
+	controls.sound_on = sound.enabled
+	sound.play("click")
+	save_progress()
+	controls.queue_redraw()
+
+func toggle_haptics() -> void:
+	haptics.enabled = not haptics.enabled
+	controls.haptics_on = haptics.enabled
+	haptics.tap()
+	save_progress()
+	controls.queue_redraw()
+
+func _save_data() -> Dictionary:
+	return {
+		"reduced_motion": reduced_motion,
+		"audio_enabled": sound.enabled,
+		"haptics_enabled": haptics.enabled,
+		"rescued": session.rescued.keys(),
+		"recruited": session.recruited.keys(),
+		"encounters": session.encounters.keys(),
+		"pollen": session.pollen.keys(),
+		"spool_open": session.spool_open,
+		"pencil_open": bedroom.pencil_open,
+		"tie_released": bedroom.tie_released,
+		"fan_redirected": bedroom.fan_redirected,
+		"finished": session.finished,
+		"phase": "FreeExplore" if session.phase == "Completion" else session.phase,
+	}
+
+func save_progress() -> void:
+	if save_store != null:
+		save_store.save_game(_save_data())
+
+func _restore_progress(data: Dictionary) -> void:
+	for id in data.rescued:
+		if id in Session.MOTH_IDS:
+			session.rescued[id] = true
+	for id in data.recruited:
+		if id in Session.MOTH_IDS and not session.rescued.has(id):
+			session.recruited[id] = true
+			follower_paths[id] = [player.position]
+	for id in data.encounters:
+		if id in Session.MOTH_IDS:
+			session.encounters[id] = true
+	if data.spool_open:
+		session.spool_open = true
+		bedroom.open_spool()
+	if data.pencil_open:
+		bedroom.apply_pencil_open()
+	if data.tie_released:
+		bedroom.apply_tie_released()
+	if data.fan_redirected:
+		bedroom.apply_fan_redirected(true)
+	# Pollen hides last. The tie reveal must not unhide a gathered mote.
+	for raw_id in data.pollen:
+		var id := int(raw_id)
+		if session.collect(id):
+			bedroom.pollen[id].visible = false
+	session.finished = session.rescued.size() == Session.MOTH_IDS.size()
+	session.phase = "FreeExplore" if session.finished else "Rescue"
+	for id in session.rescued:
+		var moth: CharacterBody3D = bedroom.moths[id]
+		moth.position = Bedroom.SAFE_ZONE+Vector3((Session.MOTH_IDS.find(id)-1)*0.45,0,0)
 
 func _show_message(text: String, seconds: float) -> void:
 	message = text
@@ -258,6 +424,8 @@ func _update_hud() -> void:
 	controls.warning = clampf(exposure/2.5,0,1)
 	if message_time > 0:
 		controls.hint = message
+	elif bedroom.room_name_at(player.position) == "Nursery":
+		controls.hint = "The Nursery — A Quiet Room. The Doorway Leads Back To The Bedroom"
 	elif bedroom.in_draft(player.position):
 		controls.hint = "The Draft Blows Toward The Window" if bedroom.fan_redirected else "The Draft Lifts You Toward The High Shelf"
 	elif player.mode == Moth.Mode.PERCHED and not bedroom.perch_name_at(player.position).is_empty():
@@ -290,4 +458,5 @@ func restart() -> void:
 	completion_count = 0
 	neutral_required = true
 	_show_message("A New Night. Three Lost Moths Need Your Help.",6)
+	save_progress()
 	_update_hud()

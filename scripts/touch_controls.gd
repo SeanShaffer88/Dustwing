@@ -6,6 +6,8 @@ signal pause_pressed
 signal restart_pressed
 signal keep_exploring_pressed
 signal reduced_motion_pressed
+signal sound_pressed
+signal haptics_pressed
 signal look_changed(delta: Vector2)
 
 var move := Vector2.ZERO
@@ -32,6 +34,10 @@ var mouse_look := false
 var reduced_motion := false
 var continue_center := Vector2.ZERO
 var motion_center := Vector2.ZERO
+var sound_center := Vector2.ZERO
+var haptics_center := Vector2.ZERO
+var sound_on := true
+var haptics_on := true
 const STICK_RADIUS := 78.0
 const FONT_SIZE := 24
 var font: Font
@@ -64,6 +70,8 @@ func _layout() -> void:
 	restart_center = Vector2(size.x/2.0,size.y/2.0+115)
 	continue_center = Vector2(size.x/2.0,size.y/2.0+35)
 	motion_center = Vector2(size.x/2.0,size.y/2.0+195)
+	sound_center = Vector2(size.x/2.0-105,size.y/2.0+272)
+	haptics_center = Vector2(size.x/2.0+105,size.y/2.0+272)
 	queue_redraw()
 
 func clear_input() -> void:
@@ -123,6 +131,10 @@ func _button_at(point: Vector2) -> String:
 		return "continue"
 	if (paused or won) and Rect2(motion_center-Vector2(180,30),Vector2(360,60)).has_point(point):
 		return "motion"
+	if (paused or won) and Rect2(sound_center-Vector2(95,27),Vector2(190,54)).has_point(point):
+		return "sound"
+	if (paused or won) and Rect2(haptics_center-Vector2(95,27),Vector2(190,54)).has_point(point):
+		return "haptics"
 	if paused or won:
 		return ""
 	if not primary_text.is_empty() and point.distance_to(primary_center) <= radius:
@@ -163,6 +175,8 @@ func _release(index: int, point: Vector2, canceled: bool) -> void:
 				"restart": restart_pressed.emit()
 				"continue": keep_exploring_pressed.emit()
 				"motion": reduced_motion_pressed.emit()
+				"sound": sound_pressed.emit()
+				"haptics": haptics_pressed.emit()
 	queue_redraw()
 
 func _drag(index: int, point: Vector2, relative: Vector2) -> void:
@@ -231,6 +245,10 @@ func _draw() -> void:
 		_centered(restart_center+Vector2(0,8),"Restart Bedroom",24)
 		draw_style_box(panel_style,Rect2(motion_center-Vector2(180,30),Vector2(360,60)))
 		_centered(motion_center+Vector2(0,8),"Reduced Motion: "+("On" if reduced_motion else "Off"),23)
+		draw_style_box(panel_style,Rect2(sound_center-Vector2(95,27),Vector2(190,54)))
+		_centered(sound_center+Vector2(0,7),"Sound: "+("On" if sound_on else "Off"),21)
+		draw_style_box(panel_style,Rect2(haptics_center-Vector2(95,27),Vector2(190,54)))
+		_centered(haptics_center+Vector2(0,7),"Haptics: "+("On" if haptics_on else "Off"),21)
 		_button(pause_center,"II",34)
 		_centered(Vector2(get_viewport_rect().size.x/2.0,safe.end.y-18),"Godot Engine · godotengine.org/license",18,Color("9cb5c6"))
 
