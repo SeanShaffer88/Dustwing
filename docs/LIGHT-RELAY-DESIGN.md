@@ -30,7 +30,7 @@ Sean's room-scale references are **Re-Volt** and the **Army Men** games. Use the
 
 ## One room, many nights
 
-The entire game takes place in the same bedroom. **A night is a level; daytime is what changes the next level.** After a rescue, the player returns to the window haven. A short, skippable sunrise-to-dusk scene shows an ordinary daytime action changing the room. Before the next launch, the player can look for what changed from that safe perch. There is no real-time waiting, daily login, or change to the room while a player is mid-flight.
+The entire game takes place in the same bedroom. **A night is a level; daytime is what changes the next level.** After a rescue, the player returns to the window haven. A short, skippable sunrise-to-dusk scene shows an ordinary daytime action changing the room. Before the next launch, the player can look for what changed from that safe perch. There is no real-time waiting or daily login. Apply daytime layout changes only at the safe perch between levels.
 
 Keep the bed, window, starting lamp and major landmarks fixed. Change one everyday object between nights, enough to open a route, take away cover, or move a usable perch. A book closed in daylight can remove an aerial step; a chair pulled out can create a new ridge and leave the floor route exposed. Show the cause through an object silhouette, sound, or a short view from the sill. Never make the only clue a color or a sound.
 
