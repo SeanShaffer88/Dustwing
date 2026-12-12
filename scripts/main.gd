@@ -2,6 +2,7 @@ extends Node3D
 ## Composition root. Session rules, movement, world and input remain independent.
 const Session = preload("res://scripts/game_session.gd")
 const Bedroom = preload("res://scripts/bedroom.gd")
+const Styles = preload("res://scripts/moth_styles.gd")
 const Moth = preload("res://scripts/moth_controller.gd")
 const Controls = preload("res://scripts/touch_controls.gd")
 const SaveStore = preload("res://scripts/save_store.gd")
@@ -19,6 +20,7 @@ var bedroom: Node3D
 var player: CharacterBody3D
 var controls: Control
 var paused := false
+var choosing_first_moth := false
 var exposure := 0.0
 var message := "Scout The Bedroom. Bring Lost Moths To The Window."
 var message_time := 9.0
@@ -49,6 +51,8 @@ func _ready() -> void:
 	controls.sound_pressed.connect(toggle_sound)
 	controls.haptics_pressed.connect(toggle_haptics)
 	controls.look_changed.connect(_look)
+	controls.choose_moth_pressed.connect(_open_moth_picker)
+	controls.moth_selected.connect(_moth_picked)
 	get_tree().root.focus_exited.connect(_focus_lost)
 	sound = SoundBank.new()
 	add_child(sound)
@@ -58,6 +62,7 @@ func _ready() -> void:
 		save_store = SaveStore.new()
 	var data: Dictionary = save_store.load_game()
 	_update_save_notice()
+	_set_moth_style(data.get("moth_style",Styles.DEFAULT))
 	if not data.is_empty():
 		sound.set_enabled(data.audio_enabled)
 		controls.sound_on = data.audio_enabled
@@ -66,6 +71,10 @@ func _ready() -> void:
 		if data.reduced_motion:
 			_apply_reduced_motion(true)
 		_restore_progress(data)
+	elif save_store.status == SaveStore.State.MISSING:
+		choosing_first_moth = true
+		_set_paused(true,false)
+		_open_moth_picker()
 	_update_hud()
 
 func _focus_lost() -> void:
@@ -73,11 +82,20 @@ func _focus_lost() -> void:
 		toggle_pause()
 
 func toggle_pause() -> void:
+	if controls.choosing_moth:
+		var first_choice := choosing_first_moth
+		_finish_moth_picker()
+		if first_choice:
+			save_progress()
+		return
 	if session.phase == "Completion":
 		return
-	paused = not paused
+	_set_paused(not paused)
+
+func _set_paused(value: bool, save_on_pause := true) -> void:
+	paused = value
 	sound.play("click")
-	if paused:
+	if paused and save_on_pause:
 		save_progress()
 	controls.paused = paused
 	controls.clear_input()
@@ -88,6 +106,29 @@ func toggle_pause() -> void:
 	player.set_physics_process(not paused)
 	set_physics_process(not paused)
 	controls.queue_redraw()
+
+func _set_moth_style(key: Variant) -> void:
+	var chosen := Styles.normalize(key)
+	player.model.set_player_style(chosen)
+	controls.moth_style = chosen
+
+func _open_moth_picker() -> void:
+	if paused and session.phase != "Completion":
+		controls.moth_back_text = "Use Luna" if choosing_first_moth else "Back"
+		controls.open_moth_picker()
+
+func _finish_moth_picker() -> void:
+	controls.close_moth_picker()
+	if choosing_first_moth:
+		choosing_first_moth = false
+		_set_paused(false,false)
+
+func _moth_picked(key: String) -> void:
+	if not controls.choosing_moth or key not in Styles.IDS:
+		return
+	_set_moth_style(key)
+	_finish_moth_picker()
+	save_progress()
 
 func _look(delta: Vector2) -> void:
 	if not paused and session.phase != "Completion":
@@ -109,6 +150,20 @@ func _input(event: InputEvent) -> void:
 	# Buttons use events, not polling. Pause stops physics polling,
 	# but events still arrive, so Start can resume the game.
 	if event is InputEventJoypadButton and event.pressed:
+		if controls.choosing_moth:
+			match event.button_index:
+				JOY_BUTTON_DPAD_LEFT:
+					controls.step_moth_focus(-1)
+				JOY_BUTTON_DPAD_RIGHT:
+					controls.step_moth_focus(1)
+				JOY_BUTTON_A:
+					controls.pick_focused_moth()
+				JOY_BUTTON_B, JOY_BUTTON_START:
+					toggle_pause()
+			return
+		if paused and event.button_index == JOY_BUTTON_Y:
+			_open_moth_picker()
+			return
 		match event.button_index:
 			JOY_BUTTON_A:
 				press_controller_button("primary")
@@ -367,6 +422,7 @@ func _save_data() -> Dictionary:
 		"reduced_motion": reduced_motion,
 		"audio_enabled": sound.enabled,
 		"haptics_enabled": haptics.enabled,
+		"moth_style": controls.moth_style,
 		"rescued": session.rescued.keys(),
 		"recruited": session.recruited.keys(),
 		"encounters": session.encounters.keys(),
@@ -448,7 +504,8 @@ func _update_hud() -> void:
 		controls.hint = "Left: Move  ·  Right: Look  ·  Follow The Pollen To The Window"
 
 func restart() -> void:
-	controls.clear_input()
+	choosing_first_moth = false
+	controls.close_moth_picker()
 	paused = false
 	controls.paused = false
 	controls.won = false

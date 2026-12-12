@@ -76,3 +76,9 @@ No ADB, installation, emulator or phone execution occurred. Galaxy S24 Ultra sta
 - The main room grows from 18 × 20 × 10 to 24 × 25 × 14 Godot units. Expand west, away from the nursery, and rearward, away from the window. Do not scale the whole scene: that would stretch rescue paths and support/collision geometry, make the same route slower, and alter coordinates without improving familiar size cues.
 - Windows Godot 4.7.2: 212 baseline checks, 218 after the change, zero failures. The added tests check flight through the old boundary, collision on the expanded shell, and the tall hall door. The earlier three-moth route, fixed-rate wall collision, camera clipping, saves, and nursery access still pass.
 - Two isolated 1600 × 720 Compatibility renders verified the scene at the real spawn and from floor level. OpenGL used the desktop GPU. No phone performance, exported APK, or playtest evidence is claimed.
+
+## Player moths
+
+- The picker and the original 3D models share the same wing outlines. Luna takes its long green tails from the [luna moth](https://mdc.mo.gov/discover-nature/field-guide/luna-moth). Maple uses pink and cream from the [rosy maple moth](https://www.lsuagcenter.com/articles/page1757952911273). Hawk takes its orange flashes and swept wings from the [hummingbird hawk-moth](https://butterfly-conservation.org/news-and-blog/species-of-the-month-humming-bird-hawk-moth). No reference images ship with the game.
+- The choice is visual only. A missing or unknown moth in a valid older save falls back to Luna. The game keeps unsupported or unreadable saves untouched under its usual rules. Opening the picker does not write the save; choosing a moth or taking the first-run default does.
+- Windows checks cover first launch, canceled taps, all three silhouettes, switching in pause, unchanged player position and collision, and restoring the selection from disk. The desktop renders are not a physical Android test.

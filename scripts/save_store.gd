@@ -4,6 +4,7 @@ extends RefCounted
 
 enum State { MISSING, READY, UNREADABLE, UNSUPPORTED, WRITE_FAILED }
 
+const Styles = preload("res://scripts/moth_styles.gd")
 const DEFAULT_PATH := "user://dustwing.cfg"
 const SCHEMA := 1
 const PHASES: Array[String] = ["Rescue", "Completion", "FreeExplore"]
@@ -24,6 +25,7 @@ func save_game(data: Dictionary) -> bool:
 	if status != State.MISSING and status != State.READY:
 		return false
 	file.set_value("meta", "schema", SCHEMA)
+	file.set_value("settings", "moth_style", Styles.normalize(data.get("moth_style")))
 	file.set_value("settings", "reduced_motion", bool(data.get("reduced_motion", false)))
 	file.set_value("settings", "audio_enabled", bool(data.get("audio_enabled", true)))
 	file.set_value("settings", "haptics_enabled", bool(data.get("haptics_enabled", true)))
@@ -48,6 +50,7 @@ func load_game() -> Dictionary:
 	if status != State.READY:
 		return {}
 	return {
+		"moth_style": Styles.normalize(file.get_value("settings", "moth_style", Styles.DEFAULT)),
 		"reduced_motion": bool(file.get_value("settings", "reduced_motion", false)),
 		"audio_enabled": bool(file.get_value("settings", "audio_enabled", true)),
 		"haptics_enabled": bool(file.get_value("settings", "haptics_enabled", true)),

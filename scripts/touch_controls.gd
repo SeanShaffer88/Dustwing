@@ -9,6 +9,10 @@ signal reduced_motion_pressed
 signal sound_pressed
 signal haptics_pressed
 signal look_changed(delta: Vector2)
+signal choose_moth_pressed
+signal moth_selected(key: String)
+
+const Styles = preload("res://scripts/moth_styles.gd")
 
 var move := Vector2.ZERO
 var move_finger := -1
@@ -23,6 +27,13 @@ var detail := "0 / 3 Safe  ·  Pollen 0 / 12"
 var hint := "Left Thumb: Move    Right Thumb: Look"
 var save_notice := ""
 var paused := false
+var choosing_moth := false
+var moth_style := Styles.DEFAULT
+var moth_focus := 0
+var moth_cards: Array[Rect2] = []
+var moth_menu_button := Rect2()
+var moth_back_button := Rect2()
+var moth_back_text := "Back"
 var won := false
 var warning := 0.0
 var safe := Rect2()
@@ -73,7 +84,34 @@ func _layout() -> void:
 	motion_center = Vector2(size.x/2.0,size.y/2.0+195)
 	sound_center = Vector2(size.x/2.0-105,size.y/2.0+272)
 	haptics_center = Vector2(size.x/2.0+105,size.y/2.0+272)
+	var middle := safe.get_center()
+	var width := minf(safe.size.x - 32, 780)
+	var height := minf(safe.size.y * 0.37, 248)
+	var card_width := (width - 32) / 3.0
+	moth_cards.clear()
+	for i: int in Styles.IDS.size():
+		moth_cards.append(Rect2(Vector2(middle.x-width*0.5+i*(card_width+16),middle.y-height*0.5),Vector2(card_width,height)))
+	moth_menu_button = Rect2(Vector2(middle.x-140,continue_center.y-30),Vector2(280,60))
+	moth_back_button = Rect2(Vector2(middle.x-95,middle.y+height*0.5+28),Vector2(190,54))
 	queue_redraw()
+
+func open_moth_picker() -> void:
+	clear_input()
+	moth_focus = maxi(0,Styles.IDS.find(moth_style))
+	choosing_moth = true
+	queue_redraw()
+
+func close_moth_picker() -> void:
+	choosing_moth = false
+	clear_input()
+
+func step_moth_focus(amount: int) -> void:
+	moth_focus = posmod(moth_focus+amount,Styles.IDS.size())
+	queue_redraw()
+
+func pick_focused_moth() -> void:
+	if choosing_moth:
+		moth_selected.emit(Styles.IDS[moth_focus])
 
 func clear_input() -> void:
 	move_finger = -1
@@ -117,6 +155,16 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_ESCAPE:
 			pause_pressed.emit()
+		elif choosing_moth:
+			match event.physical_keycode:
+				KEY_LEFT: step_moth_focus(-1)
+				KEY_RIGHT: step_moth_focus(1)
+				KEY_ENTER, KEY_SPACE: pick_focused_moth()
+				KEY_1, KEY_2, KEY_3:
+					moth_focus = event.physical_keycode - KEY_1
+					pick_focused_moth()
+		elif paused and not won and event.physical_keycode == KEY_M:
+			choose_moth_pressed.emit()
 		elif not paused and not won:
 			if event.physical_keycode == KEY_SPACE:
 				primary_pressed.emit()
@@ -124,6 +172,13 @@ func _input(event: InputEvent) -> void:
 				context_pressed.emit()
 
 func _button_at(point: Vector2) -> String:
+	if choosing_moth:
+		for i: int in moth_cards.size():
+			if moth_cards[i].has_point(point):
+				return "moth:" + Styles.IDS[i]
+		return "pause" if moth_back_button.has_point(point) else ""
+	if paused and not won and moth_menu_button.has_point(point):
+		return "choose_moth"
 	if point.distance_to(pause_center) <= 36:
 		return "pause"
 	if (paused or won) and Rect2(restart_center-Vector2(140,34),Vector2(280,68)).has_point(point):
@@ -178,6 +233,10 @@ func _release(index: int, point: Vector2, canceled: bool) -> void:
 				"motion": reduced_motion_pressed.emit()
 				"sound": sound_pressed.emit()
 				"haptics": haptics_pressed.emit()
+				"choose_moth": choose_moth_pressed.emit()
+				_:
+					if button.begins_with("moth:"):
+						moth_selected.emit(button.trim_prefix("moth:"))
 	queue_redraw()
 
 func _drag(index: int, point: Vector2, relative: Vector2) -> void:
@@ -214,6 +273,9 @@ func _button(center: Vector2, text: String, r: float, enabled := true) -> void:
 func _draw() -> void:
 	if font == null:
 		return
+	if choosing_moth:
+		_draw_moth_picker()
+		return
 	draw_style_box(panel_style,Rect2(safe.position,Vector2(430,120)))
 	_text(safe.position+Vector2(20,34),"Dustwing",29)
 	_text(safe.position+Vector2(20,68),objective,22)
@@ -242,6 +304,9 @@ func _draw() -> void:
 		if won:
 			draw_style_box(panel_style,Rect2(continue_center-Vector2(160,30),Vector2(320,60)))
 			_centered(continue_center+Vector2(0,8),"Keep Exploring",24)
+		else:
+			draw_style_box(panel_style,moth_menu_button)
+			_centered(moth_menu_button.get_center()+Vector2(0,8),"Choose moth: "+Styles.FORMS[moth_style].name,24)
 		draw_style_box(panel_style,Rect2(restart_center-Vector2(140,34),Vector2(280,68)))
 		_centered(restart_center+Vector2(0,8),"Restart Bedroom",24)
 		draw_style_box(panel_style,Rect2(motion_center-Vector2(180,30),Vector2(360,60)))
@@ -255,6 +320,40 @@ func _draw() -> void:
 
 	if not save_notice.is_empty():
 		_centered(Vector2(safe.get_center().x, safe.position.y+34),save_notice,20,Color("ffd68d"))
+
+func _draw_moth_picker() -> void:
+	draw_rect(get_viewport_rect(),Color("101c31"))
+	var middle := safe.get_center()
+	var top := moth_cards[0].position.y
+	_centered(Vector2(middle.x,top-74),"Choose your moth",40)
+	_centered(Vector2(middle.x,top-34),"Same flight controls. A different set of wings.",23,Color("b9d5dc"))
+	for i: int in Styles.IDS.size():
+		var key := Styles.IDS[i]
+		var form: Dictionary = Styles.FORMS[key]
+		var card := moth_cards[i]
+		var center := card.get_center()
+		draw_style_box(panel_style,card)
+		draw_rect(card,Color("e9d6a7") if i == moth_focus else Color("54677f"),false,3.0 if i == moth_focus else 1.0)
+		var icon_origin := Vector2(center.x,card.position.y+card.size.y*0.32)
+		var scale := minf(card.size.x * 0.64,card.size.y * 0.6)
+		for side: float in [-1.0,1.0]:
+			var shape := PackedVector2Array()
+			for point: Vector2 in form.wing:
+				shape.append(icon_origin + Vector2(point.x*side,point.y)*scale)
+			draw_colored_polygon(shape,form.base)
+			shape.clear()
+			for point: Vector2 in form.mark:
+				shape.append(icon_origin + Vector2(point.x*side,point.y)*scale)
+			draw_colored_polygon(shape,form.accent)
+		draw_line(icon_origin-Vector2(0,scale*0.14),icon_origin+Vector2(0,scale*0.13),form.body,scale*0.12,true)
+		_centered(Vector2(center.x,card.position.y+card.size.y*0.68),str(form.name),28)
+		_centered(Vector2(center.x,card.position.y+card.size.y*0.81),str(form.caption),20,Color("b9d5dc"))
+		if key == moth_style:
+			_centered(Vector2(center.x,card.position.y+card.size.y*0.94),"Current",17,Color("e9d6a7"))
+	draw_style_box(panel_style,moth_back_button)
+	_centered(moth_back_button.get_center()+Vector2(0,8),moth_back_text,24)
+	if not save_notice.is_empty():
+		_centered(Vector2(middle.x,safe.end.y-15),save_notice,20,Color("ffd68d"))
 
 func _panel() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()

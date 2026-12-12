@@ -3,6 +3,7 @@ extends SceneTree
 const Game = preload("res://scripts/main.gd")
 const Session = preload("res://scripts/game_session.gd")
 const Bedroom = preload("res://scripts/bedroom.gd")
+const Styles = preload("res://scripts/moth_styles.gd")
 const SaveStore = preload("res://scripts/save_store.gd")
 const Controller = preload("res://scripts/controller.gd")
 var game: Node3D
@@ -276,11 +277,79 @@ func _run() -> void:
 	game.queue_free()
 	await process_frame
 	await process_frame
+	await moth_selection_checks()
 	for path in test_save_paths:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("DUSTWING_TEST_RESULT passed=%d failed=%d" % [passed,failed])
 	quit(0 if failed==0 else 1)
+
+func moth_selection_checks() -> void:
+	var store := SaveStore.new(_save_path("moth-picker"))
+	game = Game.new()
+	game.save_store = store
+	root.add_child(game)
+	await frames(4)
+	check(game.paused and game.controls.choosing_moth,"fresh game offers the moth picker before flight")
+	check(not FileAccess.file_exists(store.path),"opening the picker does not create a save")
+	check(Styles.IDS.size()==3,"exactly three moth choices")
+	var previous_index := 0
+	for key: String in Styles.IDS:
+		var candidate: Dictionary = Styles.FORMS[key]
+		check(not Geometry2D.triangulate_polygon(PackedVector2Array(candidate.wing)).is_empty(),"valid wing outline "+key)
+		check(not Geometry2D.triangulate_polygon(PackedVector2Array(candidate.mark)).is_empty(),"valid wing accent "+key)
+		if previous_index > 0:
+			check(candidate.wing != Styles.FORMS[Styles.IDS[previous_index-1]].wing,"distinct silhouette "+key)
+		previous_index += 1
+	var maple_card: Rect2 = game.controls.moth_cards[1]
+	var hawk_card: Rect2 = game.controls.moth_cards[2]
+	touch(20,maple_card.get_center(),true)
+	touch(20,hawk_card.get_center(),false)
+	check(game.paused and not FileAccess.file_exists(store.path),"release on a different card does not choose")
+	tap(maple_card.get_center())
+	await frames(3)
+	check(not game.paused and not game.controls.choosing_moth,"first pick starts play")
+	check(game.player.model.player_style=="rosy_maple" and game.player.model.wings.size()==2,"Maple installs the in-world wing model")
+	check(store.load_game().get("moth_style")=="rosy_maple","Maple choice persists")
+	var shape: CollisionShape3D = game.player.get_child(0)
+	var radius: float = shape.shape.radius
+	var point: Vector3 = game.player.position
+	game.toggle_pause()
+	tap(game.controls.moth_menu_button.get_center())
+	check(game.controls.choosing_moth,"pause button opens existing choice")
+	var key := InputEventKey.new()
+	key.pressed = true
+	key.physical_keycode = KEY_3
+	Input.parse_input_event(key)
+	await frames(2)
+	check(game.paused and not game.controls.choosing_moth and game.player.model.player_style=="hawk_moth","keyboard chooses Hawk and returns to pause")
+	check(game.player.position.is_equal_approx(point) and is_equal_approx(shape.shape.radius,radius),"moth choice preserves the player position and collision")
+	check(store.load_game().get("moth_style")=="hawk_moth","Hawk choice persists")
+	game.restart()
+	check(game.player.model.player_style=="hawk_moth","restart keeps the selected moth")
+	game.queue_free()
+	await process_frame
+	await process_frame
+
+	game = Game.new()
+	game.save_store = SaveStore.new(store.path)
+	root.add_child(game)
+	await frames(4)
+	check(not game.controls.choosing_moth and game.player.model.player_style=="hawk_moth","relaunch restores the selected moth")
+	game.toggle_pause()
+	tap(game.controls.moth_menu_button.get_center())
+	tap(game.controls.moth_cards[0].get_center())
+	check(game.player.model.player_style=="luna" and game.player.model.wings.size()==2,"Luna installs the in-world wing model")
+	check(store.load_game().get("moth_style")=="luna","Luna choice persists")
+	game.queue_free()
+	await process_frame
+	await process_frame
+
+	var legacy := SaveStore.new(_save_path("before-moth-choices"))
+	_save_fixture(legacy.path,"[meta]\nschema = 1\n")
+	check(legacy.load_game().get("moth_style")=="luna" and legacy.status==SaveStore.State.READY,"existing save without a moth defaults to Luna")
+	_save_fixture(legacy.path,'[meta]\nschema = 1\n[settings]\nmoth_style = "unavailable"\n')
+	check(legacy.load_game().get("moth_style")=="luna" and legacy.status==SaveStore.State.READY,"unknown cosmetic does not lock out an otherwise valid save")
 
 func upgrade_checks() -> void:
 	var count: int = game.completion_count
