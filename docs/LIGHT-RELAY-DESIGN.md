@@ -2,7 +2,7 @@
 
 **Pitch:** You are a moth in a giant's bedroom. Learn when it is safe to move, borrow light for the flight, and get another moth home before the room changes again.
 
-**Status:** Direction for the next playable test. The larger bedroom is implemented. Light charge, bedtime routines, and the relay below are not implemented. Keep the existing rescue mode for comparison. Do not bring the paused 0.3 save work into this experiment.
+**Status:** Direction for the next playable test. The larger bedroom is implemented. The day/night cycle, layout changes, light charge, and the relay below are not implemented. Keep the existing rescue mode for comparison; its optional nursery is not part of the new game. Do not bring the paused 0.3 save work into this experiment.
 
 ## Why play?
 
@@ -28,9 +28,17 @@ Sean's room-scale references are **Re-Volt** and the **Army Men** games. Use the
 - A moving reading-light sweep is a hazard, not a charger. Distinguish it by a moving striped edge and an audio cue, not color alone. Stable lights use a still pool with a clear perch marker. Reduced Motion removes decorative pulses, not warning information. Sound is never required.
 - Start with around six to eight seconds of powered flight on a full charge. Place safe pools so the long route has ample reserve and the shortcut has a readable choice. Tune against actual route times before making the meter stricter.
 
+## One room, many nights
+
+The entire game takes place in the same bedroom. **A night is a level; daytime is what changes the next level.** After a rescue, the player returns to the window haven. A short, skippable sunrise-to-dusk scene shows an ordinary daytime action changing the room. Before the next launch, the player can look for what changed from that safe perch. There is no real-time waiting, daily login, or change to the room while a player is mid-flight.
+
+Keep the bed, window, starting lamp and major landmarks fixed. Change one everyday object between nights, enough to open a route, take away cover, or move a usable perch. A book closed in daylight can remove an aerial step; a chair pulled out can create a new ridge and leave the floor route exposed. Show the cause through an object silhouette, sound, or a short view from the sill. Never make the only clue a color or a sound.
+
+Author the layouts and bedtime routines; do not randomize placements. Retrying a night restores its exact layout, hazard timing and start state. Moving to the next night applies the new layout while the player and companion are safe. Every layout needs a reachable charge point, one ground recovery route, and an unobstructed way to finish. A good change makes a familiar route worth reconsidering, not relearning the whole room.
+
 ## First playable: The Last Page
 
-One enlarged bedroom, one trapped moth, one authored bedtime routine. The human can stay off-camera; a lamp pivot and a page-turn cue are enough for the first test.
+One enlarged bedroom, two consecutive nights, and one daytime change. Build Night 1 first as a complete short rescue. Then use the same room and controls for Night 2. The human can stay off-camera; a lamp pivot and a page-turn cue are enough.
 
 ```text
 Warm table lamp -> Book-gap cover -> Trapped moth -> Window haven
@@ -41,13 +49,13 @@ Warm table lamp -> Book-gap cover -> Trapped moth -> Window haven
 
 - **First minute:** land and refill at the starting lamp; safely see one sweep from cover. Find the moth without a list of chores.
 - **First rescue:** open the existing spool passage. Test the safe route first as well as a shorter fan route. Both must be possible with the same controls. A missed sweep returns the pair to the last safe perch; the player can retry without replaying the whole room.
-- **Second play:** make one authored alternate night where the lamp's direction or the timing of the fan changes. Keep landmarks fixed and teach the change with the same cues. Offer the alternate only once the base room is fun. No random layouts, daily obligations or rewards that affect the main game.
+- **Night 2, The Closed Book:** during daylight someone closes the propped book. Its sloping cover is no longer an intermediate perch on the fan route. Now the player can glide via the desk edge or take the sheltered floor route. Keep the bedtime routine the same in this first comparison so players can read the layout change itself. Let players replay either night without rewatching the transition.
 
 ## What earns more development
 
 - A new player can point out a safe light and tell it apart from the sweep without reading an explanation.
 - A new player can hit empty charge on either route, reach a safe perch, and finish without restarting.
-- The safe route and the fan route are both used in playtests. At least two of five fresh players voluntarily retry to try another route or the alternate routine. Watch why they retry; this is a decision gate, not a success forecast.
+- The safe route and the fan route are both used in playtests. Check whether players can name the moved object and explain how it affects their route. At least two of five fresh players voluntarily retry to try another route or replay a night. Watch why they retry; this is a decision gate, not a success forecast.
 - A full playthrough ends with the companion visibly safe, not just a counter advancing. Test touch reach, warning readability, recovery, and sustained performance on an explicitly selected Android device before declaring the slice ready.
 
-Prototype in order: light recharge and safe recovery; one complete two-route rescue; alternate routine only if players want another trip. If players simply wait at lamps, shorten the refill or remove the meter before adding more rules. Defer more rooms, new moth types, progression, and any campaign until the relay earns them. Keep the existing offline Android and Godot direction.
+Prototype in order: light recharge and safe recovery; one complete two-route rescue; one daytime change and a second night. If players simply wait at lamps, shorten the refill or remove the meter before adding more rules. If both nights play the same, strengthen that one layout change before adding any nights. Keep all future levels inside the bedroom. Defer more moth types and progression until the relay earns them. Keep the existing offline Android and Godot direction.
