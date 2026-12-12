@@ -30,11 +30,13 @@ Sean's room-scale references are **Re-Volt** and the **Army Men** games. Use the
 
 ## One room, many nights
 
-The entire game takes place in the same bedroom. **A night is a level; daytime is what changes the next level.** After a rescue, the player returns to the window haven. A short, skippable sunrise-to-dusk scene shows an ordinary daytime action changing the room. Before the next launch, the player can look for what changed from that safe perch. There is no real-time waiting, daily login, or change to the room while a player is mid-flight.
+The entire game takes place in the same bedroom. **A night is a level; daytime is what changes the next level.** After a rescue, the player returns to the window haven. A short, skippable sunrise-to-dusk scene shows an ordinary daytime action changing the room. Before the next launch, the player can look for what changed from that safe perch. There is no real-time waiting or daily login. Apply daytime layout changes only at the safe perch between levels.
 
 Keep the bed, window, starting lamp and major landmarks fixed. Change one everyday object between nights, enough to open a route, take away cover, or move a usable perch. A book closed in daylight can remove an aerial step; a chair pulled out can create a new ridge and leave the floor route exposed. Show the cause through an object silhouette, sound, or a short view from the sill. Never make the only clue a color or a sound.
 
 Author the layouts and bedtime routines; do not randomize placements. Retrying a night restores its exact layout, hazard timing and start state. Moving to the next night applies the new layout while the player and companion are safe. Every layout needs a reachable charge point, one ground recovery route, and an unobstructed way to finish. A good change makes a familiar route worth reconsidering, not relearning the whole room.
+
+Between-night changes are the main difference between levels. The [obstacle and stage trigger plan](ROOM-TRIGGERS.md) also describes a warned ceiling-fan gust and a vacuum pass for later playtests. The first two-night test isolates the book change.
 
 ## First playable: The Last Page
 
