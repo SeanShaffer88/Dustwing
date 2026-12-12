@@ -70,3 +70,9 @@ The initial import reported a Bedroom preload failure. Early direct GUI shell pr
 ## Limits
 
 No ADB, installation, emulator or phone execution occurred. Galaxy S24 Ultra startup, physical multitouch comfort, Android lifecycle, accessibility, thermal behavior, latency, frame time and broad GPU compatibility remain unperformed. Host rendering and synthetic input do not qualify them. ZIP alignment is not ELF 16 KiB segment certification. This is a debug prototype, not a Play Store AAB or release. No alpha tag/release is created. GitHub CI and independent final audit are recorded by the controller.
+
+## Larger bedroom
+
+- The main room grows from 18 × 20 × 10 to 24 × 25 × 14 Godot units. Expand west, away from the nursery, and rearward, away from the window. Do not scale the whole scene: that would stretch rescue paths and support/collision geometry, make the same route slower, and alter coordinates without improving familiar size cues.
+- Windows Godot 4.7.2: 212 baseline checks, 218 after the change, zero failures. The added tests check flight through the old boundary, collision on the expanded shell, and the tall hall door. The earlier three-moth route, fixed-rate wall collision, camera clipping, saves, and nursery access still pass.
+- Two isolated 1600 × 720 Compatibility renders verified the scene at the real spawn and from floor level. OpenGL used the desktop GPU. No phone performance, exported APK, or playtest evidence is claimed.

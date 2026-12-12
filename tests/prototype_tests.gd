@@ -87,6 +87,12 @@ func _run() -> void:
 	check(not state.collect(15) and not state.listen("Unknown"),"optional IDs are bounded")
 	check(not state.keep_exploring(),"free exploration requires completed rescue outcome")
 	check(game.player.mode==0,"spawn perched on bedside table")
+	check(game.bedroom.clear_line(Vector3(-8,8,5),Vector3(-13,12,12)),"bedroom flight extends beyond the old walls and ceiling")
+	check(not game.bedroom.clear_line(Vector3(-13,12,12),Vector3(-16,12,12)),"expanded bedroom west wall is solid")
+	check(not game.bedroom.clear_line(Vector3(-13,12,12),Vector3(-13,12,16)),"expanded bedroom rear wall is solid")
+	check(not game.bedroom.clear_line(Vector3(-13,12,12),Vector3(-13,15,12)),"expanded bedroom ceiling is solid")
+	check(not game.bedroom.clear_line(Vector3(-13,1,12),Vector3(-13,-1,12)),"expanded bedroom floor is solid")
+	check(game.bedroom.get_node("HallDoor").position.y > Bedroom.START.y,"human door towers above the starting perch")
 	check(not game.bedroom.clear_line(Vector3(-6,3.3,4.2),Vector3(-6,3.3,2)),"closed spool blocks physical route")
 	# Real dispatch: independent fingers steer, orbit and activate Takeoff together.
 	var origin := Vector2(160,580)
@@ -160,13 +166,13 @@ func _run() -> void:
 	check(await fly_to(Vector3(-6,4.03,4.2)),"navigated beneath nook roof then out")
 	await frames(100)
 	check(game.bedroom.moths.Wisp.position.z > 3.2,"Wisp follows legal path beneath overhang")
-	game.player.position = Vector3(-4,9.84,0)
+	game.player.position = Vector3(-4,Bedroom.CEILING_HEIGHT - 0.16,0)
 	game.player.velocity = Vector3.ZERO
 	game.player.pitch = 0
 	await frames(3)
-	check(game.player.camera.global_position.y < 10.0,"camera remains inside room near ceiling")
+	check(game.player.camera.global_position.y < Bedroom.CEILING_HEIGHT,"camera remains inside room near ceiling")
 	check(game.bedroom.clear_line(game.player.position,game.player.camera.global_position),"camera obstruction ray begins at collision-safe center")
-	game.player.position = Vector3(-8.84,4,0)
+	game.player.position = Vector3(Bedroom.LEFT_WALL_X + 0.16,4,0)
 	game.player.clear_motion()
 	game.player.yaw = -PI/2
 	game.player.pitch = 0
@@ -179,15 +185,15 @@ func _run() -> void:
 	game.player.set_reduced_motion(true)
 	await frames(3)
 	check(not game.player.model.visible,"Reduced Motion does not bypass near-camera hiding")
-	game.player.position = Vector3(-8.1,4,0)
+	game.player.position = Vector3(Bedroom.LEFT_WALL_X + 0.9,4,0)
 	game.player.clear_motion()
 	await frames(3)
 	check(not game.player.model.visible,"camera hide hysteresis retains hidden state in threshold band")
-	game.player.position = Vector3(-7.8,4,0)
+	game.player.position = Vector3(Bedroom.LEFT_WALL_X + 1.2,4,0)
 	game.player.clear_motion()
 	await frames(3)
 	check(game.player.model.visible,"camera restores player beyond show threshold")
-	game.player.position = Vector3(-8.1,4,0)
+	game.player.position = Vector3(Bedroom.LEFT_WALL_X + 0.9,4,0)
 	game.player.clear_motion()
 	await frames(3)
 	check(game.player.model.visible,"camera hide hysteresis retains visible state in threshold band")
@@ -253,7 +259,7 @@ func _run() -> void:
 	# Collision and frame-rate contracts use real physics at each requested tick rate.
 	for hz in [30,60,120]:
 		Engine.physics_ticks_per_second = hz
-		game.player.reset_at(Vector3(-8.6,1,7.8))
+		game.player.reset_at(Vector3(Bedroom.LEFT_WALL_X + 0.4,1,7.8))
 		game.player.mode = 1
 		game.player.yaw = PI/2.0
 		game.player.pitch = 0
@@ -261,7 +267,7 @@ func _run() -> void:
 		touch(10,Vector2(170,580),true)
 		drag(10,Vector2(170,502),Vector2(0,-78))
 		await frames(hz)
-		check(game.player.position.x > -9.0 and game.player.position.x < -8.5,"wall collision bounds at %d Hz" % hz)
+		check(game.player.position.x > Bedroom.LEFT_WALL_X and game.player.position.x < Bedroom.LEFT_WALL_X + 0.5,"wall collision bounds at %d Hz" % hz)
 		touch(10,Vector2(170,580),false)
 	Engine.physics_ticks_per_second = 60
 	await flight_checks()
