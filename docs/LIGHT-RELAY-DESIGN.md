@@ -40,6 +40,8 @@ Between-night changes are the main difference between levels. The [obstacle and 
 
 ## First playable: The Last Page
 
+The [two-night playtest brief](LIGHT-RELAY-PLAYTEST.md) defines the first minute, the two routes, the rescue payoff, and what to test before adding another night.
+
 One enlarged bedroom, two consecutive nights, and one daytime change. Build Night 1 first as a complete short rescue. Then use the same room and controls for Night 2. The human can stay off-camera; a lamp pivot and a page-turn cue are enough.
 
 ```text
