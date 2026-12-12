@@ -12,6 +12,8 @@
 
 The source reference is [Mister Mosquito](https://store.playstation.com/en-us/concept/10010951): ordinary human activity becomes a challenge at insect scale. Dustwing uses that scale and timing, not its characters, levels or objectives.
 
+Sean's room-scale references are **Re-Volt** and the **Army Men** games. Use them as a level-design principle: ordinary objects become terrain. Let the player skim along a quilt seam, slip under a dresser, and climb a fallen pencil. Put routes through and around familiar objects instead of widening the empty space between them. Use original rooms and art.
+
 ## The repeatable loop
 
 1. **Scout** from a perch: find the next warm light, the other moth, and the warning that a hazard is about to move.
