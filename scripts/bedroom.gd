@@ -1,6 +1,13 @@
 extends Node3D
 ## Original bedroom geometry and query-only environment interface.
 const Visual = preload("res://scripts/moth_visual.gd")
+# Expand around the rescue route, not between its stops. The window and
+# nursery threshold stay in place so existing paths and saves retain meaning.
+const LEFT_WALL_X := -15.0
+const RIGHT_WALL_X := 9.0
+const WINDOW_WALL_Z := -10.0
+const BACK_WALL_Z := 15.0
+const CEILING_HEIGHT := 14.0
 const START := Vector3(-4.5,3.08,5.6)
 const SAFE_ZONE := Vector3(0,4.0,-8.25)
 const FAN_CENTER := Vector3(-5,3.7,-0.1)
@@ -149,24 +156,37 @@ func _build_lighting() -> void:
 	add_child(cool)
 
 func _build_room() -> void:
-	box("Floor",Vector3(0,-0.15,0),Vector3(18,0.3,20),"5a4436")
-	# Floorboard seams give a readable moth-scale ground plane.
-	for x in range(-9,10):
-		box("FloorboardSeam",Vector3(x,0.005,0),Vector3(0.018,0.008,20),"302d2c",false)
-	for z in [-7,-2,3,8]:
-		box("FloorboardEnd",Vector3(0,0.008,z),Vector3(18,0.008,0.015),"3e302b",false)
-	box("LeftWall",Vector3(-9.1,5,0),Vector3(0.2,10,20),"424958")
-	# The right wall has one doorway. It leads to the nursery.
-	box("RightWallSouth",Vector3(9.1,5,-4.75),Vector3(0.2,10,10.5),"424958")
-	box("RightWallNorth",Vector3(9.1,5,6.25),Vector3(0.2,10,7.5),"424958")
-	box("DoorLintel",Vector3(9.1,7.75,1.5),Vector3(0.2,4.5,2.0),"424958")
-	box("BackWall",Vector3(0,5,10),Vector3(18,10,0.3),"4b4651")
-	box("WindowWallLeft",Vector3(-6.1,5,-10),Vector3(5.8,10,0.3),"424958")
-	box("WindowWallRight",Vector3(6.1,5,-10),Vector3(5.8,10,0.3),"424958")
-	box("WindowWallBottom",Vector3(0,1.4,-10),Vector3(6.4,2.8,0.3),"424958")
-	box("WindowWallTop",Vector3(0,8.8,-10),Vector3(6.4,2.4,0.3),"424958")
+	var width := RIGHT_WALL_X - LEFT_WALL_X
+	var depth := BACK_WALL_Z - WINDOW_WALL_Z
+	var center_x := (LEFT_WALL_X + RIGHT_WALL_X) * 0.5
+	var center_z := (WINDOW_WALL_Z + BACK_WALL_Z) * 0.5
+	var middle_y := CEILING_HEIGHT * 0.5
+	box("Floor",Vector3(center_x,-0.15,center_z),Vector3(width,0.3,depth),"5a4436")
+	# Keep the seams running across the expanded floor to show the distance
+	# from the moth-sized route to the room's walls.
+	for x in range(int(LEFT_WALL_X) + 1, int(RIGHT_WALL_X)):
+		box("FloorboardSeam",Vector3(x,0.005,center_z),Vector3(0.018,0.008,depth),"302d2c",false)
+	for z in [-7,-2,3,8,13]:
+		box("FloorboardEnd",Vector3(center_x,0.008,z),Vector3(width,0.008,0.015),"3e302b",false)
+	box("LeftWall",Vector3(LEFT_WALL_X - 0.1,middle_y,center_z),Vector3(0.2,CEILING_HEIGHT,depth),"424958")
+	# Keep the nursery opening and sill at the original height and location.
+	var south_depth := 0.5 - WINDOW_WALL_Z
+	var north_depth := BACK_WALL_Z - 2.5
+	box("RightWallSouth",Vector3(RIGHT_WALL_X + 0.1,middle_y,0.5 - south_depth * 0.5),Vector3(0.2,CEILING_HEIGHT,south_depth),"424958")
+	box("RightWallNorth",Vector3(RIGHT_WALL_X + 0.1,middle_y,2.5 + north_depth * 0.5),Vector3(0.2,CEILING_HEIGHT,north_depth),"424958")
+	var door_top := 5.5
+	box("DoorLintel",Vector3(RIGHT_WALL_X + 0.1,(CEILING_HEIGHT + door_top) * 0.5,1.5),Vector3(0.2,CEILING_HEIGHT - door_top,2.0),"424958")
+	box("BackWall",Vector3(center_x,middle_y,BACK_WALL_Z),Vector3(width,CEILING_HEIGHT,0.3),"4b4651")
+	var west_span := -3.2 - LEFT_WALL_X
+	var east_span := RIGHT_WALL_X - 3.2
+	box("WindowWallLeft",Vector3(LEFT_WALL_X + west_span * 0.5,middle_y,WINDOW_WALL_Z),Vector3(west_span,CEILING_HEIGHT,0.3),"424958")
+	box("WindowWallRight",Vector3(RIGHT_WALL_X - east_span * 0.5,middle_y,WINDOW_WALL_Z),Vector3(east_span,CEILING_HEIGHT,0.3),"424958")
+	box("WindowWallBottom",Vector3(0,1.4,WINDOW_WALL_Z),Vector3(6.4,2.8,0.3),"424958")
+	var window_top := 7.6
+	box("WindowWallTop",Vector3(0,(CEILING_HEIGHT + window_top) * 0.5,WINDOW_WALL_Z),Vector3(6.4,CEILING_HEIGHT - window_top,0.3),"424958")
 	box("WindowGlass",Vector3(0,5.15,-10.12),Vector3(6.4,4.7,0.1),"243f64")
-	box("Ceiling",Vector3(0,10.05,0),Vector3(18,0.1,20),"343a4a")
+	box("Ceiling",Vector3(center_x,CEILING_HEIGHT + 0.05,center_z),Vector3(width,0.1,depth),"343a4a")
+	_build_scale_landmarks(center_x,center_z,width,depth)
 	box("WindowSill",Vector3(0,3.3,-8.8),Vector3(6.5,0.5,2.4),"9cabb9")
 	for x in [-3.3,3.3]:
 		box("WindowFrame",Vector3(x,5.2,-9.8),Vector3(0.16,5.2,0.3),"b1b8bc")
@@ -193,6 +213,21 @@ func _build_room() -> void:
 		for row in range(3):
 			box("CityWindow",Vector3(0,0.1+row*0.25,0.04),Vector3(0.08,0.08,0.01),"bca270",false,tower)
 	label_at("MOONLIT HAVEN",Vector3(0,4.6,-8.6),Color("bce7ef"),0.009)
+
+func _build_scale_landmarks(center_x: float, center_z: float, width: float, depth: float) -> void:
+	# A closed human-sized door and its brass knob give the moth a familiar
+	# object for comparison. The existing wall provides collision.
+	var door_x := -11.25
+	var door_z := WINDOW_WALL_Z + 0.18
+	box("HallDoorFrame",Vector3(door_x,4.85,door_z),Vector3(5.0,9.7,0.15),"92836b",false)
+	box("HallDoor",Vector3(door_x,4.63,door_z + 0.07),Vector3(4.45,9.24,0.16),"63566a",false)
+	for y in [2.35,6.8]:
+		box("HallDoorPanel",Vector3(door_x,y,door_z + 0.17),Vector3(3.55,3.68,0.08),"776576",false)
+	var knob := cylinder(Vector3(door_x + 1.66,4.53,door_z + 0.29),0.31,0.24,"c4a26d")
+	knob.name = "HallDoorknob"
+	knob.rotation.x = PI * 0.5
+	box("WestBaseboard",Vector3(LEFT_WALL_X + 0.12,0.24,center_z),Vector3(0.22,0.48,depth),"736058",false)
+	box("RearBaseboard",Vector3(center_x,0.24,BACK_WALL_Z - 0.19),Vector3(width,0.48,0.15),"736058",false)
 
 func _build_nursery() -> void:
 	# A second, smaller room past the bedroom doorway. It is a quiet
@@ -241,7 +276,7 @@ func _build_furniture() -> void:
 	box("TableTop",Vector3(-5,2.91,4),Vector3(6.3,0.12,6.2),"9b7250")
 	for z in [2.3,3.7,5.1]:
 		box("Drawer",Vector3(-1.98,1.5,z),Vector3(0.06,1.0,1.25),"674635",false)
-		cylinder(Vector3(-1.85,1.5,z),0.08,0.13,"c0a46c").rotation.z = PI/2
+		cylinder(Vector3(-1.85,1.5,z),0.17,0.20,"c0a46c").rotation.z = PI/2
 	box("BedBase",Vector3(4,0.7,2.0),Vector3(5.8,1.4,9),"604438")
 	box("Mattress",Vector3(4,1.65,2),Vector3(5.8,0.6,9),"9b9e9d")
 	box("Duvet",Vector3(4,2.02,3.0),Vector3(5.9,0.24,6.9),"415f79")

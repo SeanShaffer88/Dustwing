@@ -34,6 +34,8 @@ A game controller also works. The left stick or D-pad moves. The right stick loo
 
 ## Bedroom Route
 
+The bedroom is wider and taller around the original rescue route. The door, its knob, and the drawer handles give you familiar objects to judge your size against. The window, nursery doorway, and rescue stops stay in place.
+
 1. Find **Lumen** on the bedside table. Tap Guide; recruitment starts following but does not count as a rescue.
 2. Approach the front of the large spool and tap Push. Guide **Wisp** from the newly opened storage nook. Back away from the nook before climbing so Wisp can follow through the doorway.
 3. Follow the pollen to the upward desk-fan draft. Hover in the draft to gain height, then fly toward the high shelf and Guide **Thimble**.
@@ -80,7 +82,7 @@ The host's `godot.cmd` or console wrapper may not work; use the actual editor ex
 - `haptics.gd`: vibration hooks for phone and controller, behind one enabled flag.
 - `controller.gd`: game controller sticks, D-pad and buttons, with a test override.
 
-See `docs/PROTOTYPE_SPEC.md` for the contract and `docs/VERIFICATION.md` for measured checks and limits.
+See [The Light Relay](docs/LIGHT-RELAY-DESIGN.md) for the next playable design, not features in the current build. See `docs/PROTOTYPE_SPEC.md` for the contract and `docs/VERIFICATION.md` for measured checks and limits.
 
 ## Prototype Limits And Licenses
 
