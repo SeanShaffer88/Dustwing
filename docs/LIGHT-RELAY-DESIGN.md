@@ -36,6 +36,8 @@ Keep the bed, window, starting lamp and major landmarks fixed. Change one everyd
 
 Author the layouts and bedtime routines; do not randomize placements. Retrying a night restores its exact layout, hazard timing and start state. Moving to the next night applies the new layout while the player and companion are safe. Every layout needs a reachable charge point, one ground recovery route, and an unobstructed way to finish. A good change makes a familiar route worth reconsidering, not relearning the whole room.
 
+Between-night changes are the main difference between levels. The [obstacle and stage trigger plan](ROOM-TRIGGERS.md) also describes a warned ceiling-fan gust and a vacuum pass for later playtests. The first two-night test isolates the book change.
+
 ## First playable: The Last Page
 
 One enlarged bedroom, two consecutive nights, and one daytime change. Build Night 1 first as a complete short rescue. Then use the same room and controls for Night 2. The human can stay off-camera; a lamp pivot and a page-turn cue are enough.
