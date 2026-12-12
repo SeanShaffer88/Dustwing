@@ -18,6 +18,7 @@ Install the supplied `Dustwing-prototype-0.2.apk` manually on an Android ARM64 d
 - Swipe the right side to rotate the camera. While flying, forward movement follows the camera's yaw and pitch: look up to climb, down to descend. Sideways movement stays level.
 - Tap **Takeoff** while perched. **Land** appears when a valid surface is close below.
 - **Guide**, **Push**, **Roll Pencil**, **Release Tie**, **Redirect Fan**, **Listen** and **Collect** appear when the corresponding target is reachable. Actions are revalidated when pressed.
+- Choose **Luna**, **Maple**, or **Hawk** when you start a new save. Change your moth from the pause menu. All three fly the same way.
 - Tap **II** to pause. Focus loss also pauses; resume explicitly. The pause/completion menu includes Reduced Motion, Sound and Haptics toggles. Restart Bedroom resets the entire puzzle.
 - The game saves settings and rescue progress to the app private folder. Close the game and open it again. The same rescues, pollen, props and settings return. Restart Bedroom clears the saved progress and saves the fresh start.
 - Sound is made in code. No audio files ship with the game. Short tones mark takeoff, landing, guidance, pollen, rescues and danger. A soft loop plays in the background. Haptics use the phone vibration motor on the same events. Both have menu toggles.

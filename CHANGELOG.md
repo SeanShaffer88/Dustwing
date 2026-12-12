@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Play as Luna, Maple, or Hawk. Each moth looks different and flies the same way. Change your choice from the pause menu.
 - Keep your save file if this version cannot read it. The game tells you when it cannot save your progress.
 
 ## 0.3.0-prototype
