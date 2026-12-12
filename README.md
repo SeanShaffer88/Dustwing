@@ -82,7 +82,7 @@ The host's `godot.cmd` or console wrapper may not work; use the actual editor ex
 - `haptics.gd`: vibration hooks for phone and controller, behind one enabled flag.
 - `controller.gd`: game controller sticks, D-pad and buttons, with a test override.
 
-See [The Light Relay](docs/LIGHT-RELAY-DESIGN.md) for the next playable design, not features in the current build. See `docs/PROTOTYPE_SPEC.md` for the contract and `docs/VERIFICATION.md` for measured checks and limits.
+See [The Light Relay](docs/LIGHT-RELAY-DESIGN.md) for the planned one-bedroom game. Its day/night cycle and layout changes are not in the current prototype. See `docs/PROTOTYPE_SPEC.md` for the contract and `docs/VERIFICATION.md` for measured checks and limits.
 
 ## Prototype Limits And Licenses
 
